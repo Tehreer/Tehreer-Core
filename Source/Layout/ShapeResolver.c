@@ -35,7 +35,6 @@
 #include <API/TRAttributeList.h>
 #include <API/TRBase.h>
 #include <API/TRFontFeatures.h>
-#include <Core/Allocator.h>
 #include <Layout/ShapedParagraph.h>
 #include <Layout/TextBuffer.h>
 #include <Layout/TextRun.h>
@@ -253,27 +252,40 @@ static void ResolveStyle(const ResolverContext *context, TRAttributeListRef attr
     }
 }
 
-static TRBoolean ResolveParagraph(ResolverContext *context, SBUniformRunIteratorRef iterator,
-    TRUInteger index, TRUInteger length)
+/*
+ * Walks the uniform runs of the paragraph, which have a single bidirectional level, script and set
+ * of the attributes that the filter selects, and shapes the neighbouring ones that share a style
+ * together.
+ */
+static TRBoolean ResolveParagraph(ResolverContext *context, SBTextRef sbText,
+    const SBAttributeFilter *filter, SBAttributeListRef attributes, TRUInteger index,
+    TRUInteger length)
 {
+    TRUInteger paragraphEnd = index + length;
+    TRUInteger runIndex = index;
     TRBoolean isResolved = TRTrue;
     PendingRun pending;
 
     pending.isValid = TRFalse;
 
-    SBUniformRunIteratorReset(iterator, index, length);
-
-    while (isResolved && SBUniformRunIteratorMoveNext(iterator)) {
-        const SBUniformRun *uniformRun = SBUniformRunIteratorGetCurrent(iterator);
-        TRUInteger runStart = uniformRun->index - context->base;
-        TRUInteger runEnd = runStart + uniformRun->length;
+    while (isResolved && runIndex < paragraphEnd) {
+        TRUInteger runStart = runIndex - context->base;
+        TRUInteger runLength;
+        TRUInteger runEnd;
+        SBLevel level;
+        SBScript script;
         ShapingStyle style;
 
-        ResolveStyle(context, TRAttributeListMake(uniformRun->attributes), &style);
+        runLength = SBTextGetRunInfo(sbText, runIndex, paragraphEnd - runIndex,
+            SBTextRunBoundaryAll, filter, &level, &script, attributes);
+        runEnd = runStart + runLength;
+        runIndex += runLength;
+
+        ResolveStyle(context, TRAttributeListMake(attributes), &style);
 
         /* Runs that only differ in what is not about shaping are shaped together. */
-        if (pending.isValid && pending.level == uniformRun->level
-                && pending.script == uniformRun->script && EqualStyles(&pending.style, &style)) {
+        if (pending.isValid && pending.level == level && pending.script == script
+                && EqualStyles(&pending.style, &style)) {
             pending.end = runEnd;
             continue;
         }
@@ -285,8 +297,8 @@ static TRBoolean ResolveParagraph(ResolverContext *context, SBUniformRunIterator
         pending.isValid = TRTrue;
         pending.start = runStart;
         pending.end = runEnd;
-        pending.level = uniformRun->level;
-        pending.script = uniformRun->script;
+        pending.level = level;
+        pending.script = script;
         pending.style = style;
     }
 
@@ -297,22 +309,17 @@ static TRBoolean ResolveParagraph(ResolverContext *context, SBUniformRunIterator
     return isResolved;
 }
 
-/* Copies the code units of a paragraph out of the text into a new record of it. */
+/* Copies the code units of a paragraph straight out of the text into a new record of it. */
 static ShapedParagraph *CreateParagraphRecord(SBTextRef sbText, TRUInteger index, TRUInteger length)
 {
     TRStringEncoding encoding = SBTextGetEncoding(sbText);
     TRUInteger unitSize = TextBufferGetCodeUnitSize(encoding);
-    void *codeUnits = AllocatorAllocateBlock(length * unitSize);
-    ShapedParagraph *paragraph = NULL;
+    const TRUInt8 *textUnits = SBTextGetCodeUnitsPtr(sbText);
 
-    if (codeUnits) {
-        SBTextGetCodeUnits(sbText, index, length, codeUnits);
-        paragraph = ShapedParagraphCreate(codeUnits, length, encoding);
+    /* An empty text has no code units, so there is nothing to offset. */
+    const TRUInt8 *codeUnits = (textUnits ? textUnits + (index * unitSize) : NULL);
 
-        AllocatorDeallocateBlock(codeUnits);
-    }
-
-    return paragraph;
+    return ShapedParagraphCreate(codeUnits, length, encoding);
 }
 
 /*
@@ -323,11 +330,12 @@ static ShapedParagraph *CreateParagraphRecord(SBTextRef sbText, TRUInteger index
 static void ShapeParagraph(ShapedParagraph *paragraph, SBTextRef sbText, TRUInteger index,
     TRUInteger length, const ShapingStyle *defaultStyle)
 {
-    SBUniformRunIteratorRef runIterator = SBTextCreateUniformRunIterator(sbText);
+    SBAttributeListRef attributes = SBAttributeListCreate();
     TRShapingEngineRef engine = TRShapingEngineCreate();
 
-    if (runIterator && engine) {
+    if (attributes && engine) {
         ResolverContext context;
+        SBAttributeFilter filter;
 
         context.paragraph = paragraph;
         context.base = index;
@@ -337,17 +345,19 @@ static void ShapeParagraph(ShapedParagraph *paragraph, SBTextRef sbText, TRUInte
 
         /* Only the attributes of shaping decide the runs, not the paragraph ones nor the paint
          * ones. */
-        SBUniformRunIteratorSetupFilter(runIterator,
-            SBAttributeFilterMakeCollection(AttributeGroupShaping, SBAttributeScopeCharacter));
+        filter.attributeID = SBAttributeIDNone;
+        filter.group = AttributeGroupShaping;
+        filter.scope = SBAttributeScopeCharacter;
 
-        paragraph->isShaped = ResolveParagraph(&context, runIterator, index, length);
+        paragraph->isShaped = ResolveParagraph(&context, sbText, &filter, attributes, index,
+            length);
     }
 
     if (engine) {
         TRShapingEngineRelease(engine);
     }
-    if (runIterator) {
-        SBUniformRunIteratorRelease(runIterator);
+    if (attributes) {
+        SBAttributeListRelease(attributes);
     }
 }
 

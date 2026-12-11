@@ -59,25 +59,6 @@ static ShapedParagraph *CreateEmptyParagraph(void *codeUnits, TRUInteger length,
     return paragraph;
 }
 
-static const void *RetainUserInfo(const void *userInfo)
-{
-    ShapedParagraphRef paragraph = (ShapedParagraphRef)userInfo;
-
-    /* SheenBidi retains the value of the provider, which already holds the reference to give. */
-    if (paragraph->isUnclaimed) {
-        ((ShapedParagraph *)paragraph)->isUnclaimed = TRFalse;
-    } else {
-        ShapedParagraphRetain(paragraph);
-    }
-
-    return paragraph;
-}
-
-static void ReleaseUserInfo(const void *userInfo)
-{
-    ShapedParagraphRelease((ShapedParagraphRef)userInfo);
-}
-
 TR_INTERNAL ShapedParagraphRef ShapedParagraphCreate(const void *codeUnits, TRUInteger length,
     TRStringEncoding encoding)
 {
@@ -139,11 +120,23 @@ TR_INTERNAL TRUInteger ShapedParagraphFindRun(ShapedParagraphRef paragraph, TRUI
     return runIndex;
 }
 
-TR_INTERNAL const SBParagraphUserInfoCallbacks *ShapedParagraphGetUserInfoCallbacks(void)
+TR_INTERNAL const void *ShapedParagraphRetainUserInfo(const void *userInfo)
 {
-    static const SBParagraphUserInfoCallbacks callbacks = { RetainUserInfo, ReleaseUserInfo };
+    ShapedParagraphRef paragraph = (ShapedParagraphRef)userInfo;
 
-    return &callbacks;
+    /* SheenBidi retains the value of the provider, which already holds the reference to give. */
+    if (paragraph->isUnclaimed) {
+        ((ShapedParagraph *)paragraph)->isUnclaimed = TRFalse;
+    } else {
+        ShapedParagraphRetain(paragraph);
+    }
+
+    return paragraph;
+}
+
+TR_INTERNAL void ShapedParagraphReleaseUserInfo(const void *userInfo)
+{
+    ShapedParagraphRelease((ShapedParagraphRef)userInfo);
 }
 
 TR_INTERNAL ShapedParagraphRef ShapedParagraphRetain(ShapedParagraphRef paragraph)

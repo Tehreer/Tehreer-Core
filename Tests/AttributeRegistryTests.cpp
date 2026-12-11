@@ -70,6 +70,12 @@ static SBTextConfigRef TestConfig() {
     return holder.config;
 }
 
+/* Returns the length of the run at the index over which the attributes stay the same. */
+static SBUInteger attributeRunLength(SBTextRef text, SBUInteger index) {
+    return SBTextGetRunInfo(text, index, SBTextGetCodeUnitCount(text) - index,
+        SBTextRunBoundaryAttribute, nullptr, nullptr, nullptr, nullptr);
+}
+
 void AttributeRegistryTests::testUnknownAttributeType() {
     assert(AttributeRegistryGetAttributeID(0) == SBAttributeIDNone);
     assert(AttributeRegistryGetAttributeID(27) == SBAttributeIDNone);
@@ -122,6 +128,7 @@ struct AttributeSpec {
 };
 
 constexpr SBAttributeGroup Shaping = AttributeGroupShaping;
+constexpr SBAttributeGroup Paint = AttributeGroupPaint;
 constexpr SBAttributeGroup None = SBAttributeGroupNone;
 
 static const AttributeSpec Specs[] = {
@@ -143,14 +150,14 @@ static const AttributeSpec Specs[] = {
     { TRAttributeMinimumLineHeight, "MinimumLineHeight", None, SBAttributeScopeParagraph },
     { TRAttributeMaximumLineHeight, "MaximumLineHeight", None, SBAttributeScopeParagraph },
     { TRAttributeLineSpacing, "LineSpacing", None, SBAttributeScopeParagraph },
-    { TRAttributeForegroundColor, "ForegroundColor", None, SBAttributeScopeCharacter },
-    { TRAttributeUserData, "UserData", None, SBAttributeScopeCharacter },
+    { TRAttributeForegroundColor, "ForegroundColor", Paint, SBAttributeScopeCharacter },
+    { TRAttributeUserData, "UserData", Paint, SBAttributeScopeCharacter },
     { TRAttributeLanguage, "Language", Shaping, SBAttributeScopeCharacter },
     { TRAttributeFontFeatures, "FontFeatures", Shaping, SBAttributeScopeCharacter },
-    { TRAttributeBackgroundColor, "BackgroundColor", None, SBAttributeScopeCharacter },
-    { TRAttributeUnderline, "Underline", None, SBAttributeScopeCharacter },
-    { TRAttributeStrikethrough, "Strikethrough", None, SBAttributeScopeCharacter },
-    { TRAttributeDecorationColor, "DecorationColor", None, SBAttributeScopeCharacter }
+    { TRAttributeBackgroundColor, "BackgroundColor", Paint, SBAttributeScopeCharacter },
+    { TRAttributeUnderline, "Underline", Paint, SBAttributeScopeCharacter },
+    { TRAttributeStrikethrough, "Strikethrough", Paint, SBAttributeScopeCharacter },
+    { TRAttributeDecorationColor, "DecorationColor", Paint, SBAttributeScopeCharacter }
 };
 constexpr size_t SpecCount = sizeof(Specs) / sizeof(Specs[0]);
 
@@ -196,20 +203,18 @@ void AttributeRegistryTests::testParagraphScopes() {
     attribute.value.headIndent = 20.0f;
     SBTextSetAttribute(text, 4, 1, AttributeRegistryGetAttributeID(TRAttributeHeadIndent), &attribute);
 
-    SBUInteger length = 0;
-    SBAttributeListRef list = SBTextGetAttributes(text, SBAttributeFilterMakeAny(), 0, &length);
+    SBAttributeListRef list = SBAttributeListCreate();
+    SBTextGetAttributes(text, 0, nullptr, list, nullptr, nullptr);
     assert(SBAttributeListGetCount(list) == 0);
-    assert(length == 3);
-    SBAttributeListRelease(list);
+    assert(attributeRunLength(text, 0) == 3);
 
-    list = SBTextGetAttributes(text, SBAttributeFilterMakeAny(), 3, &length);
+    SBTextGetAttributes(text, 3, nullptr, list, nullptr, nullptr);
     assert(SBAttributeListGetCount(list) == 1);
-    assert(length == 3);
-    SBAttributeListRelease(list);
+    assert(attributeRunLength(text, 3) == 3);
 
-    list = SBTextGetAttributes(text, SBAttributeFilterMakeAny(), 6, &length);
+    SBTextGetAttributes(text, 6, nullptr, list, nullptr, nullptr);
     assert(SBAttributeListGetCount(list) == 0);
-    assert(length == 2);
+    assert(attributeRunLength(text, 6) == 2);
     SBAttributeListRelease(list);
 
     SBTextRelease(text);
@@ -234,11 +239,7 @@ static void setPointSize(SBMutableTextRef text, SBUInteger index, SBUInteger len
 }
 
 static SBUInteger firstRunLength(SBMutableTextRef text) {
-    SBUInteger length = 0;
-    SBAttributeListRef list = SBTextGetAttributes(text, SBAttributeFilterMakeAny(), 0, &length);
-    SBAttributeListRelease(list);
-
-    return length;
+    return attributeRunLength(text, 0);
 }
 
 void AttributeRegistryTests::testEqualValuesMergeRuns() {

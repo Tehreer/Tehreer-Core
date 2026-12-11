@@ -30,6 +30,12 @@
  */
 #define AttributeGroupShaping   ((SBAttributeGroup)1)
 
+/*
+ * The attributes that decide how shaped text is painted are in a group of their own too, so that a
+ * change of the other ones, such as the typeface, does not split the spans that are painted alike.
+ */
+#define AttributeGroupPaint     ((SBAttributeGroup)2)
+
 typedef struct _AttributeRegistry {
     SBAttributeRegistryRef _registry;
 } AttributeRegistry, *AttributeRegistryRef;

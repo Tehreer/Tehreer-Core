@@ -30,6 +30,8 @@ private:
     void testTypeSizeAttribute();
     void testRunLengths();
     void testRemoveAttribute();
+    void testCopyInEditingBatch();
+    void testSetCodeUnitsClearsAttributes();
     void testOverwriteAttribute();
     void testMultipleAttributes();
     void testTypefaceAttribute();

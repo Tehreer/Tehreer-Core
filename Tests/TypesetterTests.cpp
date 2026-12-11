@@ -1068,7 +1068,15 @@ void TypesetterTests::testEditsShiftUntouchedParagraphs() {
 
 void TypesetterTests::testCopiesShareParagraphs() {
     TRTypefaceRef typeface = createTestTypeface("Roboto-Regular.abc.ttf");
-    TRMutableTypesetterRef text = makeTestText(u"ab\ncd", typeface, EmSize);
+    TRAttribute defaults[2] = {};
+    defaults[0].type = TRAttributeTypeface;
+    defaults[0].value.typeface = typeface;
+    defaults[1].type = TRAttributeTypeSize;
+    defaults[1].value.typeSize = EmSize;
+
+    /* The typeface and the size are defaults, so text that is set later is shaped with them. */
+    TRMutableTypesetterRef text = TRTypesetterCreateMutable(TRStringEncodingUTF16, defaults, 2);
+    TRTypesetterAppendCodeUnits(text, u"ab\ncd", 5);
     TRTypesetterRef copy = TRTypesetterCreateCopy(text);
     TRMutableTypesetterRef mutableCopy = TRTypesetterCreateMutableCopy(copy);
 

@@ -17,8 +17,6 @@
 #ifndef _TEHREER_LAYOUT_SHAPED_PARAGRAPH_H
 #define _TEHREER_LAYOUT_SHAPED_PARAGRAPH_H
 
-#include <SheenBidi/SBTextConfig.h>
-
 #include <API/TRBase.h>
 #include <Core/Array.h>
 #include <Core/Object.h>
@@ -68,8 +66,13 @@ TR_INTERNAL TextRunRef ShapedParagraphGetRun(ShapedParagraphRef paragraph, TRUIn
  */
 TR_INTERNAL TRUInteger ShapedParagraphFindRun(ShapedParagraphRef paragraph, TRUInteger index);
 
-/* The callbacks that let SheenBidi keep a paragraph as the user info of a paragraph of the text. */
-TR_INTERNAL const SBParagraphUserInfoCallbacks *ShapedParagraphGetUserInfoCallbacks(void);
+/*
+ * The functions that let SheenBidi keep a paragraph as the user info of a paragraph of the text,
+ * which retain and release it. The first retain of a paragraph that the provider returns takes the
+ * reference that the provider gives.
+ */
+TR_INTERNAL const void *ShapedParagraphRetainUserInfo(const void *userInfo);
+TR_INTERNAL void ShapedParagraphReleaseUserInfo(const void *userInfo);
 
 TR_INTERNAL ShapedParagraphRef ShapedParagraphRetain(ShapedParagraphRef paragraph);
 TR_INTERNAL void ShapedParagraphRelease(ShapedParagraphRef paragraph);

@@ -329,9 +329,10 @@ TR_PUBLIC TRBoolean TRTypesetterDeleteCodeUnits(TRMutableTypesetterRef typesette
     TRUInteger length);
 
 /**
- * Completely replaces the current text content with the new code units. This is equivalent to
- * replacing the whole range of the text with `TRTypesetterReplaceCodeUnits()`, so the new content
- * takes on the attributes of the content that it replaces.
+ * Completely replaces the current text content with the new code units, which start without any
+ * attributes, so only the default attributes of the typesetter apply to them. To keep the
+ * attributes of the first code unit for the new content instead, replace the whole range of the
+ * text with `TRTypesetterReplaceCodeUnits()`.
  *
  * @param typesetter
  *      Mutable typesetter.
@@ -344,7 +345,7 @@ TR_PUBLIC TRBoolean TRTypesetterDeleteCodeUnits(TRMutableTypesetterRef typesette
  *      not zero.
  *
  * @warning
- *      All existing content is removed, but its attributes are kept for the new content.
+ *      All existing content and attributes are removed.
  *      The buffer must contain valid code units in the text's encoding format.
  */
 TR_PUBLIC TRBoolean TRTypesetterSetCodeUnits(TRMutableTypesetterRef typesetter,
@@ -352,7 +353,7 @@ TR_PUBLIC TRBoolean TRTypesetterSetCodeUnits(TRMutableTypesetterRef typesetter,
 
 /**
  * Replaces a contiguous range of existing code units with new content, which takes on the
- * attributes of the range that it replaces. If the typesetter is not in editing mode, the
+ * attributes of the first code unit that it replaces. If the typesetter is not in editing mode, the
  * paragraphs that the replacement touches are analyzed and shaped immediately.
  *
  * @param typesetter

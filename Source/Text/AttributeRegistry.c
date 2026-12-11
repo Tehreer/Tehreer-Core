@@ -54,14 +54,14 @@ static const AttributeDescription AttributeDescriptions[AttributeCount] = {
     { "MinimumLineHeight",      SBAttributeGroupNone,   SBAttributeScopeParagraph },
     { "MaximumLineHeight",      SBAttributeGroupNone,   SBAttributeScopeParagraph },
     { "LineSpacing",            SBAttributeGroupNone,   SBAttributeScopeParagraph },
-    { "ForegroundColor",        SBAttributeGroupNone,   SBAttributeScopeCharacter },
-    { "UserData",               SBAttributeGroupNone,   SBAttributeScopeCharacter },
+    { "ForegroundColor",        AttributeGroupPaint,    SBAttributeScopeCharacter },
+    { "UserData",               AttributeGroupPaint,    SBAttributeScopeCharacter },
     { "Language",               AttributeGroupShaping,  SBAttributeScopeCharacter },
     { "FontFeatures",           AttributeGroupShaping,  SBAttributeScopeCharacter },
-    { "BackgroundColor",        SBAttributeGroupNone,   SBAttributeScopeCharacter },
-    { "Underline",              SBAttributeGroupNone,   SBAttributeScopeCharacter },
-    { "Strikethrough",          SBAttributeGroupNone,   SBAttributeScopeCharacter },
-    { "DecorationColor",        SBAttributeGroupNone,   SBAttributeScopeCharacter }
+    { "BackgroundColor",        AttributeGroupPaint,    SBAttributeScopeCharacter },
+    { "Underline",              AttributeGroupPaint,    SBAttributeScopeCharacter },
+    { "Strikethrough",          AttributeGroupPaint,    SBAttributeScopeCharacter },
+    { "DecorationColor",        AttributeGroupPaint,    SBAttributeScopeCharacter }
 };
 
 static AttributeRegistry GlobalAttributeRegistry;
@@ -192,7 +192,7 @@ static void ReleaseAttributeItem(const void *pointer)
     }
 }
 
-static SBAttributeValueCallbacks AttributeItemCallbacks = {
+static const SBAttributeValueProtocol AttributeItemProtocol = {
     EqualAttributeItem,
     RetainAttributeItem,
     ReleaseAttributeItem
@@ -211,7 +211,7 @@ static void InitializeAttributeRegistry(void)
     }
 
     internalRegistry = SBAttributeRegistryCreate(attributeInfos, AttributeCount,
-        sizeof(TRAttribute), &AttributeItemCallbacks);
+        sizeof(TRAttribute), &AttributeItemProtocol);
 
     if (internalRegistry) {
         /* Cache the IDs once so TRTextSetAttribute/RemoveAttribute can route without a name

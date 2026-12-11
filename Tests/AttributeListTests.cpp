@@ -43,6 +43,8 @@ void AttributeListTests::run() {
     testTypeSizeAttribute();
     testRunLengths();
     testRemoveAttribute();
+    testCopyInEditingBatch();
+    testSetCodeUnitsClearsAttributes();
     testOverwriteAttribute();
     testMultipleAttributes();
     testTypefaceAttribute();
@@ -170,6 +172,62 @@ void AttributeListTests::testRemoveAttribute() {
     TRAttributeListRef cleared = TRTypesetterCopyAttributes(text, 0, &length);
     assert(TRAttributeListGetCount(cleared) == 0);
     assert(length == 6);
+    TRAttributeListRelease(cleared);
+
+    TRTypesetterRelease(text);
+}
+
+void AttributeListTests::testCopyInEditingBatch() {
+    /* The attributes are stored as they are set, so they can be read back before the batch ends. */
+    TRMutableTypesetterRef text = createText();
+    TRAttribute attribute = makeTypeSize(14.0f);
+    TRUInteger length = 0;
+
+    TRTypesetterBeginEditing(text);
+    TRTypesetterSetAttribute(text, 1, 3, &attribute);
+    TRTypesetterAppendCodeUnits(text, "gh", 2);
+
+    TRAttributeListRef inside = TRTypesetterCopyAttributes(text, 2, &length);
+    assert(inside != nullptr);
+    assert(TRAttributeListGetCount(inside) == 1);
+    assert(readItem(inside, 0).value.typeSize == 14.0f);
+    assert(length == 2);
+    TRAttributeListRelease(inside);
+
+    TRAttributeListRef after = TRTypesetterCopyAttributes(text, 4, &length);
+    assert(after != nullptr);
+    assert(TRAttributeListGetCount(after) == 0);
+    assert(length == 4);
+    TRAttributeListRelease(after);
+
+    TRTypesetterEndEditing(text);
+    TRTypesetterRelease(text);
+}
+
+void AttributeListTests::testSetCodeUnitsClearsAttributes() {
+    TRMutableTypesetterRef text = createText();
+    TRAttribute smallSize = makeTypeSize(8.0f);
+    TRAttribute large = makeTypeSize(20.0f);
+    TRUInteger length = 0;
+
+    TRTypesetterSetAttribute(text, 0, 2, &smallSize);
+    TRTypesetterSetAttribute(text, 2, 4, &large);
+
+    /* Replacing all of the text gives the new content the attributes of the first code unit. */
+    TRTypesetterReplaceCodeUnits(text, 0, 6, "uvwxyz", 6);
+
+    TRAttributeListRef replaced = TRTypesetterCopyAttributes(text, 0, &length);
+    assert(TRAttributeListGetCount(replaced) == 1);
+    assert(readItem(replaced, 0).value.typeSize == 8.0f);
+    assert(length == 6);
+    TRAttributeListRelease(replaced);
+
+    /* Setting it starts the new content without any attributes. */
+    TRTypesetterSetCodeUnits(text, "abc", 3);
+
+    TRAttributeListRef cleared = TRTypesetterCopyAttributes(text, 0, &length);
+    assert(TRAttributeListGetCount(cleared) == 0);
+    assert(length == 3);
     TRAttributeListRelease(cleared);
 
     TRTypesetterRelease(text);

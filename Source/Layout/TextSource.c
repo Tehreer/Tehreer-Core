@@ -37,6 +37,12 @@
 
 #include "TextSource.h"
 
+/* What the runs of a line are collected into while SheenBidi enumerates them. */
+typedef struct _VisualRunCollector {
+    Array *visualRuns;
+    TRBoolean isAdded;
+} VisualRunCollector;
+
 /*
  * Creates the config of a text, whose paragraphs are shaped by the provider as the defaults say.
  * The config is the caller's to release.
@@ -46,8 +52,13 @@ static SBTextConfigRef CreateConfig(ShapeDefaultsRef defaults)
     SBTextConfigRef config = AttributeRegistryCreateConfig();
 
     if (config) {
-        SBTextConfigSetParagraphUserInfoCallbacks(config, ShapedParagraphGetUserInfoCallbacks());
-        SBTextConfigSetParagraphUserInfoProvider(config, ShapeResolverProvideParagraph, defaults);
+        SBParagraphUserInfoProtocol protocol;
+
+        protocol.provide = ShapeResolverProvideParagraph;
+        protocol.retain = ShapedParagraphRetainUserInfo;
+        protocol.release = ShapedParagraphReleaseUserInfo;
+
+        SBTextConfigSetParagraphUserInfoProtocol(config, &protocol, defaults);
     }
 
     return config;
@@ -61,6 +72,21 @@ static void SetCursorRun(RunCursor *cursor, TRUInteger runIndex)
     cursor->textRun = textRun;
     cursor->start = cursor->paragraph.start + textRun->codeUnitStart;
     cursor->end = cursor->paragraph.start + textRun->codeUnitEnd;
+}
+
+/* Appends a run of a line, stopping the enumeration if it cannot be appended. */
+static SBBoolean CollectVisualRun(const SBRun *sbRun, void *info)
+{
+    VisualRunCollector *collector = info;
+    VisualRun visualRun;
+
+    visualRun.start = sbRun->offset;
+    visualRun.end = sbRun->offset + sbRun->length;
+    visualRun.level = sbRun->level;
+
+    collector->isAdded = ArrayAppend(collector->visualRuns, &visualRun);
+
+    return collector->isAdded;
 }
 
 /* Applies an attribute to what the text is painted with, if the attribute is about painting. */
@@ -154,7 +180,7 @@ TR_INTERNAL TRStringEncoding TextSourceGetEncoding(TextSourceRef source)
 
 TR_INTERNAL TRUInteger TextSourceGetLength(TextSourceRef source)
 {
-    return SBTextGetLength(source->_sbText);
+    return SBTextGetCodeUnitCount(source->_sbText);
 }
 
 TR_INTERNAL void TextSourceReadCodeUnits(TextSourceRef source, TRUInteger index, TRUInteger length,
@@ -168,12 +194,19 @@ TR_INTERNAL void TextSourceReadCodeUnits(TextSourceRef source, TRUInteger index,
 TR_INTERNAL TRAttributeListRef TextSourceCopyAttributes(TextSourceRef source, TRUInteger index,
     TRUInteger *length)
 {
+    TRUInteger textLength = SBTextGetCodeUnitCount(source->_sbText);
     SBAttributeListRef sbList;
 
     /* The code unit MUST be within the text. */
-    TRAssert(index < SBTextGetLength(source->_sbText));
+    TRAssert(index < textLength);
 
-    sbList = SBTextGetAttributes(source->_sbText, SBAttributeFilterMakeAny(), index, length);
+    sbList = SBAttributeListCreate();
+    *length = 0;
+
+    if (sbList) {
+        *length = SBTextGetRunInfo(source->_sbText, index, textLength - index,
+            SBTextRunBoundaryAttribute, NULL, NULL, NULL, sbList);
+    }
 
     return TRAttributeListMake(sbList);
 }
@@ -259,12 +292,12 @@ TR_INTERNAL void TextSourceGetParagraph(TextSourceRef source, TRUInteger index,
     SBParagraphInfo sbParagraph;
 
     /* The code unit MUST be within the text. */
-    TRAssert(index < SBTextGetLength(source->_sbText));
+    TRAssert(index < SBTextGetCodeUnitCount(source->_sbText));
 
-    SBTextGetCodeUnitParagraphInfo(source->_sbText, index, &sbParagraph);
+    SBTextGetParagraphInfo(source->_sbText, index, &sbParagraph);
 
-    paragraph->start = sbParagraph.index;
-    paragraph->end = sbParagraph.index + sbParagraph.length;
+    paragraph->start = sbParagraph.offset;
+    paragraph->end = sbParagraph.offset + sbParagraph.length;
     paragraph->baseLevel = sbParagraph.baseLevel;
     paragraph->shaped = (ShapedParagraphRef)sbParagraph.userInfo;
 }
@@ -292,7 +325,7 @@ TR_INTERNAL TRBoolean TextSourceFindRun(TextSourceRef source, TRUInteger index,
 {
     TRBoolean isFound = TRFalse;
 
-    if (index < SBTextGetLength(source->_sbText)) {
+    if (index < SBTextGetCodeUnitCount(source->_sbText)) {
         TRUInteger runIndex = TRInvalidIndex;
 
         TextSourceGetParagraph(source, index, &cursor->paragraph);
@@ -317,7 +350,7 @@ TR_INTERNAL TRBoolean TextSourceMoveToNextRun(TextSourceRef source, RunCursor *c
     if (cursor->runIndex + 1 < ArrayGetCount(&cursor->paragraph.shaped->runs)) {
         SetCursorRun(cursor, cursor->runIndex + 1);
         isMoved = TRTrue;
-    } else if (cursor->paragraph.end < SBTextGetLength(source->_sbText)) {
+    } else if (cursor->paragraph.end < SBTextGetCodeUnitCount(source->_sbText)) {
         TextSourceGetParagraph(source, cursor->paragraph.end, &cursor->paragraph);
 
         if (cursor->paragraph.shaped && ArrayGetCount(&cursor->paragraph.shaped->runs) > 0) {
@@ -510,36 +543,22 @@ TR_INTERNAL TRUInteger TextSourceFindWhitespace(TextSourceRef source, TRUInteger
 TR_INTERNAL TRBoolean TextSourceAddVisualRuns(TextSourceRef source, TRUInteger start,
     TRUInteger end, Array *visualRuns)
 {
-    SBVisualRunIteratorRef iterator = SBTextCreateVisualRunIterator(source->_sbText, start,
-                                                                    end - start);
-    TRBoolean isAdded = TRFalse;
+    VisualRunCollector collector;
 
-    if (iterator) {
-        isAdded = TRTrue;
+    collector.visualRuns = visualRuns;
+    collector.isAdded = TRTrue;
 
-        while (isAdded && SBVisualRunIteratorMoveNext(iterator)) {
-            const SBVisualRun *sbRun = SBVisualRunIteratorGetCurrent(iterator);
-            VisualRun visualRun;
+    SBTextEnumerateVisualRuns(source->_sbText, start, end - start, CollectVisualRun, &collector);
 
-            visualRun.start = sbRun->index;
-            visualRun.end = sbRun->index + sbRun->length;
-            visualRun.level = sbRun->level;
-
-            isAdded = ArrayAppend(visualRuns, &visualRun);
-        }
-
-        SBVisualRunIteratorRelease(iterator);
-    }
-
-    return isAdded;
+    return collector.isAdded;
 }
 
 TR_INTERNAL TRUInteger TextSourceGetPaint(TextSourceRef source, TRUInteger index,
     GlyphRunPaint *paint)
 {
+    TRUInteger textLength = SBTextGetCodeUnitCount(source->_sbText);
+    SBAttributeListRef sbAttributes = SBAttributeListCreate();
     TRUInteger length = 0;
-    SBAttributeListRef sbAttributes;
-    TRAttributeListRef attributes;
 
     paint->flags = 0;
     paint->foregroundColor = 0;
@@ -547,14 +566,20 @@ TR_INTERNAL TRUInteger TextSourceGetPaint(TextSourceRef source, TRUInteger index
     paint->decorationColor = 0;
     paint->userData = NULL;
 
-    sbAttributes = SBTextGetAttributes(source->_sbText,
-        SBAttributeFilterMakeCollection(SBAttributeGroupNone, SBAttributeScopeCharacter),
-        index, &length);
-    attributes = TRAttributeListMake(sbAttributes);
-
-    if (attributes) {
-        TRUInteger count = TRAttributeListGetCount(attributes);
+    if (sbAttributes) {
+        TRAttributeListRef attributes = TRAttributeListMake(sbAttributes);
+        TRUInteger count;
         TRUInteger itemIndex;
+        SBAttributeFilter filter;
+
+        /* Only the attributes of painting, so that a change of the others does not split a span. */
+        filter.attributeID = SBAttributeIDNone;
+        filter.group = AttributeGroupPaint;
+        filter.scope = SBAttributeScopeCharacter;
+
+        length = SBTextGetRunInfo(source->_sbText, index, textLength - index,
+            SBTextRunBoundaryAttribute, &filter, NULL, NULL, sbAttributes);
+        count = TRAttributeListGetCount(attributes);
 
         for (itemIndex = 0; itemIndex < count; itemIndex++) {
             ApplyAttributeToPaint(paint, TRAttributeListGetItem(attributes, itemIndex));

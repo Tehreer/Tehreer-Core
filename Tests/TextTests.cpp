@@ -259,7 +259,7 @@ void TextTests::testSheenBidiText() {
     SBTextRef sbText = TRTypesetterGetSheenBidiText(text);
 
     assert(sbText != nullptr);
-    assert(SBTextGetLength(sbText) == 3);
+    assert(SBTextGetCodeUnitCount(sbText) == 3);
     assert(SBTextGetEncoding(sbText) == SBStringEncodingUTF8);
     SBAttributeRegistryRef registry = SBTextGetAttributeRegistry(sbText);
     assert(SBAttributeRegistryGetAttributeID(registry, "Typeface")
