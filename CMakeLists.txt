@@ -94,7 +94,7 @@ set(HB_HAVE_CORETEXT OFF CACHE BOOL "Disable the CoreText shaper backend" FORCE)
 FetchContent_Declare(
   freetype
   GIT_REPOSITORY https://github.com/freetype/freetype.git
-  GIT_TAG VER-2-14-3
+  GIT_TAG VER-2-15-0
   GIT_SHALLOW TRUE
 )
 FetchContent_MakeAvailable(freetype)
@@ -102,7 +102,7 @@ FetchContent_MakeAvailable(freetype)
 FetchContent_Declare(
   harfbuzz
   GIT_REPOSITORY https://github.com/harfbuzz/harfbuzz.git
-  GIT_TAG 14.6.0
+  GIT_TAG 15.2.0
   GIT_SHALLOW TRUE
 )
 FetchContent_MakeAvailable(harfbuzz)
@@ -110,7 +110,7 @@ FetchContent_MakeAvailable(harfbuzz)
 FetchContent_Declare(
   libunibreak
   GIT_REPOSITORY https://github.com/adah1972/libunibreak.git
-  GIT_TAG libunibreak_8_0
+  GIT_TAG libunibreak_8_0_1
   GIT_SHALLOW TRUE
 )
 FetchContent_MakeAvailable(libunibreak)
