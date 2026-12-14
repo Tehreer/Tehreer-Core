@@ -20,7 +20,6 @@
 #include <API/TRBase.h>
 #include <Core/Array.h>
 #include <Core/Object.h>
-#include <Layout/TextBuffer.h>
 #include <Layout/TextRun.h>
 #include <Text/BreakClassifier.h>
 
@@ -35,7 +34,6 @@
  */
 typedef struct _ShapedParagraph {
     ObjectBase _base;
-    TextBuffer buffer;
     BreakClassifierRef breaks;
     Array runs;
 
@@ -51,8 +49,8 @@ typedef struct _ShapedParagraph {
 } ShapedParagraph, *ShapedParagraphRef;
 
 /*
- * Creates a paragraph with a copy of the code units, whose breaks are classified and which has no
- * runs yet. Returns `NULL` on failure.
+ * Creates a paragraph whose breaks are classified from the code units and which has no runs yet.
+ * The code units are not kept, since the text has them. Returns `NULL` on failure.
  */
 TR_INTERNAL ShapedParagraphRef ShapedParagraphCreate(const void *codeUnits, TRUInteger length,
     TRStringEncoding encoding);

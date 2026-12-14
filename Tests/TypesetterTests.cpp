@@ -1005,7 +1005,7 @@ void TypesetterTests::testEditReshapesOnlyTouchedParagraph() {
     assert(paragraph.shaped == first);
     TextSourceGetParagraph(&text->source, 3, &paragraph);
     assert(paragraph.shaped != second && paragraph.shaped->isShaped);
-    assert(paragraph.shaped->buffer.length == 6);
+    assert(paragraph.end - paragraph.start == 6);
     TextSourceGetParagraph(&text->source, 9, &paragraph);
     assert(paragraph.shaped == third);
 

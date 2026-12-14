@@ -51,10 +51,15 @@ typedef struct _PendingRun {
     ShapingStyle style;
 } PendingRun;
 
-/* The indexes of the pending runs are relative to the start of the paragraph that has them. */
+/*
+ * The indexes of the pending runs are relative to the start of the paragraph that has them, and so
+ * are its code units, which point into the text.
+ */
 typedef struct _ResolverContext {
     ShapedParagraph *paragraph;
     TRUInteger base;
+    const TRUInt8 *codeUnits;
+    TRStringEncoding encoding;
     TRShapingEngineRef engine;
     TRUInteger unitSize;
     ShapingStyle defaultStyle;
@@ -174,7 +179,6 @@ static TRBoolean SetupFeatures(TRShapingEngineRef engine, const ShapingStyle *st
 static TextRunRef ShapeIntrinsicRun(ResolverContext *context, const PendingRun *pending)
 {
     TextRunRef textRun = NULL;
-    const ShapedParagraph *paragraph = context->paragraph;
     const ShapingStyle *style = &pending->style;
     TRTag scriptTag = GetScriptTag(pending->script);
     TRTag languageTag = (style->languageTag ? style->languageTag : TRTagMake('d', 'f', 'l', 't'));
@@ -182,7 +186,6 @@ static TextRunRef ShapeIntrinsicRun(ResolverContext *context, const PendingRun *
     TRBoolean isRTL = (pending->level & 1) == 1;
     TRBoolean isBackward = (isRTL && direction == TRWritingDirectionLeftToRight)
                         || (!isRTL && direction == TRWritingDirectionRightToLeft);
-    const TRUInt8 *units = (const TRUInt8 *)paragraph->buffer.codeUnits;
     TRShapingResultRef shapingResult = NULL;
 
     TRShapingEngineSetTypeface(context->engine, style->typeface);
@@ -195,8 +198,8 @@ static TextRunRef ShapeIntrinsicRun(ResolverContext *context, const PendingRun *
 
     if (SetupFeatures(context->engine, style)) {
         shapingResult = TRShapingEngineCreateShapingResult(context->engine,
-            units + (pending->start * context->unitSize), pending->end - pending->start,
-            paragraph->buffer.encoding);
+            context->codeUnits + (pending->start * context->unitSize),
+            pending->end - pending->start, context->encoding);
     }
 
     if (shapingResult) {
@@ -309,17 +312,14 @@ static TRBoolean ResolveParagraph(ResolverContext *context, SBTextRef sbText,
     return isResolved;
 }
 
-/* Copies the code units of a paragraph straight out of the text into a new record of it. */
-static ShapedParagraph *CreateParagraphRecord(SBTextRef sbText, TRUInteger index, TRUInteger length)
+/* Returns the code units of the paragraph at the index, which point into the text. */
+static const TRUInt8 *GetParagraphCodeUnits(SBTextRef sbText, TRUInteger index)
 {
-    TRStringEncoding encoding = SBTextGetEncoding(sbText);
-    TRUInteger unitSize = TextBufferGetCodeUnitSize(encoding);
+    TRUInteger unitSize = TextBufferGetCodeUnitSize(SBTextGetEncoding(sbText));
     const TRUInt8 *textUnits = SBTextGetCodeUnitsPtr(sbText);
 
     /* An empty text has no code units, so there is nothing to offset. */
-    const TRUInt8 *codeUnits = (textUnits ? textUnits + (index * unitSize) : NULL);
-
-    return ShapedParagraphCreate(codeUnits, length, encoding);
+    return (textUnits ? textUnits + (index * unitSize) : NULL);
 }
 
 /*
@@ -339,8 +339,10 @@ static void ShapeParagraph(ShapedParagraph *paragraph, SBTextRef sbText, TRUInte
 
         context.paragraph = paragraph;
         context.base = index;
+        context.codeUnits = GetParagraphCodeUnits(sbText, index);
+        context.encoding = SBTextGetEncoding(sbText);
         context.engine = engine;
-        context.unitSize = TextBufferGetCodeUnitSize(paragraph->buffer.encoding);
+        context.unitSize = TextBufferGetCodeUnitSize(context.encoding);
         context.defaultStyle = *defaultStyle;
 
         /* Only the attributes of shaping decide the runs, not the paragraph ones nor the paint
@@ -380,7 +382,8 @@ TR_INTERNAL const void *ShapeResolverProvideParagraph(SBTextRef sbText, SBUInteg
     SBUInteger length, void *context)
 {
     ShapeDefaultsRef defaults = context;
-    ShapedParagraph *paragraph = CreateParagraphRecord(sbText, index, length);
+    ShapedParagraph *paragraph = ShapedParagraphCreate(GetParagraphCodeUnits(sbText, index), length,
+        SBTextGetEncoding(sbText));
 
     if (paragraph) {
         ShapeParagraph(paragraph, sbText, index, length, &defaults->style);

@@ -193,13 +193,13 @@ TR_INTERNAL TRUInteger TextSourceGetForwardBreak(TextSourceRef source, BreakType
 TR_INTERNAL TRUInteger TextSourceGetBackwardBreak(TextSourceRef source, BreakType type,
     TRUInteger from, TRUInteger to);
 
-/* Return the code unit or the code point at the index, which MUST be within a shaped paragraph. */
+/* Return the code unit or the code point at the index, which MUST be less than the length. */
 TR_INTERNAL TRUInt32 TextSourceGetCodeUnit(TextSourceRef source, TRUInteger index);
 TR_INTERNAL TRUInt32 TextSourceGetCodePoint(TextSourceRef source, TRUInteger index);
 
 /*
- * Find the whitespace in a range of shaped paragraphs, as the functions of `TextBuffer` do for a
- * buffer of one paragraph.
+ * Find the whitespace in a range of paragraphs, as the functions of `TextBuffer` do for a buffer
+ * of one paragraph.
  */
 TR_INTERNAL TRUInteger TextSourceGetLeadingWhitespaceEnd(TextSourceRef source, TRUInteger start,
     TRUInteger end);

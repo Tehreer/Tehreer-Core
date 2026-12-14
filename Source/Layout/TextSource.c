@@ -64,6 +64,24 @@ static SBTextConfigRef CreateConfig(ShapeDefaultsRef defaults)
     return config;
 }
 
+/*
+ * Returns the code units of a paragraph, which point into the text, so a search stays inside of the
+ * paragraph as it did when the paragraph was shaped.
+ */
+static TextBuffer GetParagraphBuffer(TextSourceRef source, const ParagraphInfo *paragraph)
+{
+    TRStringEncoding encoding = SBTextGetEncoding(source->_sbText);
+    TRUInteger unitSize = TextBufferGetCodeUnitSize(encoding);
+    const TRUInt8 *textUnits = SBTextGetCodeUnitsPtr(source->_sbText);
+    TextBuffer buffer;
+
+    buffer.codeUnits = textUnits + (paragraph->start * unitSize);
+    buffer.length = paragraph->end - paragraph->start;
+    buffer.encoding = encoding;
+
+    return buffer;
+}
+
 static void SetCursorRun(RunCursor *cursor, TRUInteger runIndex)
 {
     TextRunRef textRun = ShapedParagraphGetRun(cursor->paragraph.shaped, runIndex);
@@ -443,25 +461,23 @@ TR_INTERNAL TRUInteger TextSourceGetBackwardBreak(TextSourceRef source, BreakTyp
 TR_INTERNAL TRUInt32 TextSourceGetCodeUnit(TextSourceRef source, TRUInteger index)
 {
     ParagraphInfo paragraph;
+    TextBuffer buffer;
 
     TextSourceGetParagraph(source, index, &paragraph);
+    buffer = GetParagraphBuffer(source, &paragraph);
 
-    /* The paragraph MUST be shaped. */
-    TRAssert(paragraph.shaped);
-
-    return TextBufferGetCodeUnit(&paragraph.shaped->buffer, index - paragraph.start);
+    return TextBufferGetCodeUnit(&buffer, index - paragraph.start);
 }
 
 TR_INTERNAL TRUInt32 TextSourceGetCodePoint(TextSourceRef source, TRUInteger index)
 {
     ParagraphInfo paragraph;
+    TextBuffer buffer;
 
     TextSourceGetParagraph(source, index, &paragraph);
+    buffer = GetParagraphBuffer(source, &paragraph);
 
-    /* The paragraph MUST be shaped. */
-    TRAssert(paragraph.shaped);
-
-    return TextBufferGetCodePoint(&paragraph.shaped->buffer, index - paragraph.start);
+    return TextBufferGetCodePoint(&buffer, index - paragraph.start);
 }
 
 TR_INTERNAL TRUInteger TextSourceGetLeadingWhitespaceEnd(TextSourceRef source,
@@ -472,12 +488,14 @@ TR_INTERNAL TRUInteger TextSourceGetLeadingWhitespaceEnd(TextSourceRef source,
 
     while (index < end) {
         ParagraphInfo paragraph;
+        TextBuffer buffer;
         TRUInteger segmentEnd;
         TRUInteger found;
 
         TextSourceGetParagraph(source, index, &paragraph);
+        buffer = GetParagraphBuffer(source, &paragraph);
         segmentEnd = NumberMin(end, paragraph.end);
-        found = paragraph.start + TextBufferGetLeadingWhitespaceEnd(&paragraph.shaped->buffer,
+        found = paragraph.start + TextBufferGetLeadingWhitespaceEnd(&buffer,
             index - paragraph.start, segmentEnd - paragraph.start);
 
         if (found < segmentEnd) {
@@ -499,12 +517,14 @@ TR_INTERNAL TRUInteger TextSourceGetTrailingWhitespaceStart(TextSourceRef source
 
     while (index > start) {
         ParagraphInfo paragraph;
+        TextBuffer buffer;
         TRUInteger segmentStart;
         TRUInteger found;
 
         TextSourceGetParagraph(source, index - 1, &paragraph);
+        buffer = GetParagraphBuffer(source, &paragraph);
         segmentStart = NumberMax(start, paragraph.start);
-        found = paragraph.start + TextBufferGetTrailingWhitespaceStart(&paragraph.shaped->buffer,
+        found = paragraph.start + TextBufferGetTrailingWhitespaceStart(&buffer,
             segmentStart - paragraph.start, index - paragraph.start);
 
         if (found > segmentStart) {
@@ -526,12 +546,14 @@ TR_INTERNAL TRUInteger TextSourceFindWhitespace(TextSourceRef source, TRUInteger
 
     while (index < end) {
         ParagraphInfo paragraph;
+        TextBuffer buffer;
         TRUInteger segmentEnd;
         TRUInteger found;
 
         TextSourceGetParagraph(source, index, &paragraph);
+        buffer = GetParagraphBuffer(source, &paragraph);
         segmentEnd = NumberMin(end, paragraph.end);
-        found = paragraph.start + TextBufferFindWhitespace(&paragraph.shaped->buffer,
+        found = paragraph.start + TextBufferFindWhitespace(&buffer,
             index - paragraph.start, segmentEnd - paragraph.start);
 
         if (found < segmentEnd) {

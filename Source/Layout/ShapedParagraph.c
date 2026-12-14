@@ -15,10 +15,8 @@
  */
 
 #include <stddef.h>
-#include <string.h>
 
 #include <API/TRAssert.h>
-#include <Core/Allocator.h>
 
 #include "ShapedParagraph.h"
 
@@ -34,11 +32,9 @@ static void FinalizeShapedParagraph(ObjectRef object)
 
     ArrayFinalize(&paragraph->runs);
     BreakClassifierRelease(paragraph->breaks);
-    AllocatorDeallocateBlock((void *)paragraph->buffer.codeUnits);
 }
 
-static ShapedParagraph *CreateEmptyParagraph(void *codeUnits, TRUInteger length,
-    TRStringEncoding encoding, BreakClassifierRef breaks)
+static ShapedParagraph *CreateEmptyParagraph(BreakClassifierRef breaks)
 {
     const TRUInteger size = sizeof(ShapedParagraph);
     void *pointer = NULL;
@@ -47,9 +43,6 @@ static ShapedParagraph *CreateEmptyParagraph(void *codeUnits, TRUInteger length,
     paragraph = ObjectCreate(&size, 1, &pointer, FinalizeShapedParagraph);
 
     if (paragraph) {
-        paragraph->buffer.codeUnits = codeUnits;
-        paragraph->buffer.length = length;
-        paragraph->buffer.encoding = encoding;
         paragraph->breaks = breaks;
         paragraph->isShaped = TRFalse;
         paragraph->isUnclaimed = TRFalse;
@@ -63,29 +56,13 @@ TR_INTERNAL ShapedParagraphRef ShapedParagraphCreate(const void *codeUnits, TRUI
     TRStringEncoding encoding)
 {
     ShapedParagraph *paragraph = NULL;
-    TRUInteger unitSize = TextBufferGetCodeUnitSize(encoding);
+    BreakClassifierRef breaks = BreakClassifierCreate(codeUnits, length, encoding);
 
-    /* A block is always allocated, so that an empty paragraph has valid code units too. */
-    void *ownedUnits = AllocatorAllocateBlock(length > 0 ? length * unitSize : 1);
-    BreakClassifierRef breaks = NULL;
-
-    if (ownedUnits) {
-        if (length > 0) {
-            memcpy(ownedUnits, codeUnits, length * unitSize);
-        }
-
-        breaks = BreakClassifierCreate(ownedUnits, length, encoding);
-    }
     if (breaks) {
-        paragraph = CreateEmptyParagraph(ownedUnits, length, encoding, breaks);
-    }
+        paragraph = CreateEmptyParagraph(breaks);
 
-    if (!paragraph) {
-        if (breaks) {
+        if (!paragraph) {
             BreakClassifierRelease(breaks);
-        }
-        if (ownedUnits) {
-            AllocatorDeallocateBlock(ownedUnits);
         }
     }
 
