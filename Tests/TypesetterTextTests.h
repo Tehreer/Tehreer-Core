@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 
-#ifndef _TEHREER__TEXT_TESTS_H
-#define _TEHREER__TEXT_TESTS_H
+#ifndef _TEHREER__TYPESETTER_TEXT_TESTS_H
+#define _TEHREER__TYPESETTER_TEXT_TESTS_H
 
 namespace Tehreer {
 
-class TextTests {
+class TypesetterTextTests {
 public:
-    TextTests() = default;
+    TypesetterTextTests() = default;
 
     void run();
 

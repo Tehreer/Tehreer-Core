@@ -259,8 +259,8 @@ if(BUILD_TESTS)
     ShapingEngineTests
     SpinOnceTests
     TextBufferTests
-    TextTests
     TypesetterBoundaryTests
+    TypesetterTextTests
     TypefaceManagerTests
     TypefaceTests
     TypesetterTests
@@ -418,9 +418,9 @@ if(BUILD_TESTS)
     Tests/TypesetterBoundaryTests.h
     Tests/TypesetterBoundaryTests.cpp
   )
-  set(TextTests
-    Tests/TextTests.h
-    Tests/TextTests.cpp
+  set(TypesetterTextTests
+    Tests/TypesetterTextTests.h
+    Tests/TypesetterTextTests.cpp
   )
   set(AttributeListTests
     Tests/AttributeListTests.h

@@ -32,7 +32,7 @@ extern "C" {
 #include <Text/AttributeRegistry.h>
 }
 
-#include "TextTests.h"
+#include "TypesetterTextTests.h"
 
 using namespace std;
 using namespace Tehreer;
@@ -40,7 +40,7 @@ using namespace Tehreer;
 constexpr size_t NumThreads = 8;
 constexpr size_t Iterations = 1000;
 
-void TextTests::run() {
+void TypesetterTextTests::run() {
     testCreateUTF8();
     testCreateUTF16();
     testCreateUTF32();
@@ -75,7 +75,7 @@ static TRMutableTypesetterRef createMutableText(const char *string) {
     return text;
 }
 
-void TextTests::testCreateUTF8() {
+void TypesetterTextTests::testCreateUTF8() {
     const char string[] = "Hello \xD9\x85";
     TRTypesetterRef text = TRTypesetterCreate(string, strlen(string), TRStringEncodingUTF8, nullptr, 0);
 
@@ -88,7 +88,7 @@ void TextTests::testCreateUTF8() {
     TRTypesetterRelease(text);
 }
 
-void TextTests::testCreateUTF16() {
+void TypesetterTextTests::testCreateUTF16() {
     const u16string string = u"H\u00E9llo \U0001F600";
     TRTypesetterRef text = TRTypesetterCreate(string.data(), string.size(), TRStringEncodingUTF16, nullptr, 0);
 
@@ -103,7 +103,7 @@ void TextTests::testCreateUTF16() {
     TRTypesetterRelease(text);
 }
 
-void TextTests::testCreateUTF32() {
+void TypesetterTextTests::testCreateUTF32() {
     const u32string string = U"abc\U0001F600";
     TRTypesetterRef text = TRTypesetterCreate(string.data(), string.size(), TRStringEncodingUTF32, nullptr, 0);
 
@@ -118,7 +118,7 @@ void TextTests::testCreateUTF32() {
     TRTypesetterRelease(text);
 }
 
-void TextTests::testCreateEmpty() {
+void TypesetterTextTests::testCreateEmpty() {
     TRTypesetterRef text = TRTypesetterCreate("", 0, TRStringEncodingUTF8, nullptr, 0);
 
     assert(text != nullptr);
@@ -127,7 +127,7 @@ void TextTests::testCreateEmpty() {
     TRTypesetterRelease(text);
 }
 
-void TextTests::testGetCodeUnitsRange() {
+void TypesetterTextTests::testGetCodeUnitsRange() {
     const char string[] = "abcdefgh";
     TRTypesetterRef text = TRTypesetterCreate(string, 8, TRStringEncodingUTF8, nullptr, 0);
     char buffer[4] = { 0 };
@@ -141,7 +141,7 @@ void TextTests::testGetCodeUnitsRange() {
     TRTypesetterRelease(text);
 }
 
-void TextTests::testGetCodeUnitsPtr() {
+void TypesetterTextTests::testGetCodeUnitsPtr() {
     /* The pointer gives the code units of each encoding as they are stored, without a copy. */
     const char utf8[] = "abc\xD8\xA7";
     const char16_t utf16[] = u"ab\u0627";
@@ -176,7 +176,7 @@ void TextTests::testGetCodeUnitsPtr() {
     TRTypesetterRelease(mutableText);
 }
 
-void TextTests::testRangesAreChecked() {
+void TypesetterTextTests::testRangesAreChecked() {
     const TRUInteger max = TRInvalidIndex;
     const char string[] = "abcdefgh";
     TRTypesetterRef text = TRTypesetterCreate(string, 8, TRStringEncodingUTF8, nullptr, 0);
@@ -290,7 +290,7 @@ void TextTests::testRangesAreChecked() {
     TRTypesetterRelease(mutableText);
 }
 
-void TextTests::testSheenBidiText() {
+void TypesetterTextTests::testSheenBidiText() {
     TRTypesetterRef text = TRTypesetterCreate("abc", 3, TRStringEncodingUTF8, nullptr, 0);
     SBTextRef sbText = TRTypesetterGetSheenBidiText(text);
 
@@ -304,7 +304,7 @@ void TextTests::testSheenBidiText() {
     TRTypesetterRelease(text);
 }
 
-void TextTests::testCreateCopy() {
+void TypesetterTextTests::testCreateCopy() {
     TRTypesetterRef text = TRTypesetterCreate("copy me", 7, TRStringEncodingUTF8, nullptr, 0);
     TRTypesetterRef copy = TRTypesetterCreateCopy(text);
 
@@ -320,7 +320,7 @@ void TextTests::testCreateCopy() {
     TRTypesetterRelease(copy);
 }
 
-void TextTests::testCreateMutable() {
+void TypesetterTextTests::testCreateMutable() {
     TRMutableTypesetterRef text = TRTypesetterCreateMutable(TRStringEncodingUTF16, nullptr, 0);
 
     assert(text != nullptr);
@@ -332,7 +332,7 @@ void TextTests::testCreateMutable() {
     TRTypesetterRelease(text);
 }
 
-void TextTests::testAppendInsertDelete() {
+void TypesetterTextTests::testAppendInsertDelete() {
     TRMutableTypesetterRef text = createMutableText("abc");
     assert(readUTF8(text) == "abc");
 
@@ -351,7 +351,7 @@ void TextTests::testAppendInsertDelete() {
     TRTypesetterRelease(text);
 }
 
-void TextTests::testSetAndReplace() {
+void TypesetterTextTests::testSetAndReplace() {
     TRMutableTypesetterRef text = createMutableText("hello");
 
     TRTypesetterSetCodeUnits(text, "world!", 6);
@@ -366,7 +366,7 @@ void TextTests::testSetAndReplace() {
     TRTypesetterRelease(text);
 }
 
-void TextTests::testBatchEditing() {
+void TypesetterTextTests::testBatchEditing() {
     TRMutableTypesetterRef text = createMutableText("abc");
 
     TRTypesetterBeginEditing(text);
@@ -382,7 +382,7 @@ void TextTests::testBatchEditing() {
     TRTypesetterRelease(text);
 }
 
-void TextTests::testCreateMutableCopy() {
+void TypesetterTextTests::testCreateMutableCopy() {
     TRTypesetterRef original = TRTypesetterCreate("origin", 6, TRStringEncodingUTF8, nullptr, 0);
     TRMutableTypesetterRef copy = TRTypesetterCreateMutableCopy(original);
 
@@ -404,7 +404,7 @@ void TextTests::testCreateMutableCopy() {
     TRTypesetterRelease(original);
 }
 
-void TextTests::testRetainRelease() {
+void TypesetterTextTests::testRetainRelease() {
     TRTypesetterRef text = TRTypesetterCreate("abc", 3, TRStringEncodingUTF8, nullptr, 0);
 
     assert(TRTypesetterRetain(text) == text);
@@ -417,7 +417,7 @@ void TextTests::testRetainRelease() {
     TRTypesetterRelease(text);
 }
 
-void TextTests::testConcurrentReads() {
+void TypesetterTextTests::testConcurrentReads() {
     const char string[] = "concurrent reads";
     TRTypesetterRef text = TRTypesetterCreate(string, strlen(string), TRStringEncodingUTF8, nullptr, 0);
     vector<thread> threads;
@@ -446,7 +446,7 @@ void TextTests::testConcurrentReads() {
 #ifdef STANDALONE_TESTING
 
 int main() {
-    TextTests tests;
+    TypesetterTextTests tests;
     tests.run();
 
     return 0;
