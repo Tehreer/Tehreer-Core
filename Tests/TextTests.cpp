@@ -46,6 +46,7 @@ void TextTests::run() {
     testCreateUTF32();
     testCreateEmpty();
     testGetCodeUnitsRange();
+    testGetCodeUnitsPtr();
     testRangesAreChecked();
     testSheenBidiText();
     testCreateCopy();
@@ -138,6 +139,41 @@ void TextTests::testGetCodeUnitsRange() {
     assert(buffer[0] == 'h');
 
     TRTypesetterRelease(text);
+}
+
+void TextTests::testGetCodeUnitsPtr() {
+    /* The pointer gives the code units of each encoding as they are stored, without a copy. */
+    const char utf8[] = "abc\xD8\xA7";
+    const char16_t utf16[] = u"ab\u0627";
+    const char32_t utf32[] = U"a\U0001F600";
+    TRTypesetterRef text = TRTypesetterCreate(utf8, 5, TRStringEncodingUTF8, nullptr, 0);
+    assert(memcmp(TRTypesetterGetCodeUnitsPtr(text), utf8, 5) == 0);
+    assert(TRTypesetterGetCodeUnitsPtr(text) == SBTextGetCodeUnitsPtr(TRTypesetterGetSheenBidiText(text)));
+    TRTypesetterRelease(text);
+
+    text = TRTypesetterCreate(utf16, 3, TRStringEncodingUTF16, nullptr, 0);
+    assert(memcmp(TRTypesetterGetCodeUnitsPtr(text), utf16, 3 * sizeof(char16_t)) == 0);
+    TRTypesetterRelease(text);
+
+    text = TRTypesetterCreate(utf32, 2, TRStringEncodingUTF32, nullptr, 0);
+    assert(memcmp(TRTypesetterGetCodeUnitsPtr(text), utf32, 2 * sizeof(char32_t)) == 0);
+    TRTypesetterRelease(text);
+
+    /* A mutable text gives its current code units after an edit, and in a batch of edits. */
+    TRMutableTypesetterRef mutableText = createMutableText("hello");
+    TRTypesetterInsertCodeUnits(mutableText, 5, " world", 6);
+    assert(memcmp(TRTypesetterGetCodeUnitsPtr(mutableText), "hello world", 11) == 0);
+
+    TRTypesetterBeginEditing(mutableText);
+    TRTypesetterDeleteCodeUnits(mutableText, 0, 6);
+    assert(memcmp(TRTypesetterGetCodeUnitsPtr(mutableText), "world", 5) == 0);
+    TRTypesetterEndEditing(mutableText);
+
+    /* An empty text has nothing to point at, so the pointer is not read. */
+    TRTypesetterDeleteCodeUnits(mutableText, 0, 5);
+    assert(TRTypesetterGetLength(mutableText) == 0);
+    TRTypesetterGetCodeUnitsPtr(mutableText);
+    TRTypesetterRelease(mutableText);
 }
 
 void TextTests::testRangesAreChecked() {

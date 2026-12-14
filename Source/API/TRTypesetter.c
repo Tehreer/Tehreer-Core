@@ -181,6 +181,11 @@ TRBoolean TRTypesetterGetCodeUnits(TRTypesetterRef typesetter, TRUInteger index,
     return isCopied;
 }
 
+const void *TRTypesetterGetCodeUnitsPtr(TRTypesetterRef typesetter)
+{
+    return TextSourceGetCodeUnitsPtr(&typesetter->source);
+}
+
 TRAttributeListRef TRTypesetterCopyAttributes(TRTypesetterRef typesetter, TRUInteger index,
     TRUInteger *outLength)
 {

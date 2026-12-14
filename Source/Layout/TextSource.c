@@ -191,6 +191,11 @@ TR_INTERNAL void TextSourceReadCodeUnits(TextSourceRef source, TRUInteger index,
     }
 }
 
+TR_INTERNAL const void *TextSourceGetCodeUnitsPtr(TextSourceRef source)
+{
+    return SBTextGetCodeUnitsPtr(source->_sbText);
+}
+
 TR_INTERNAL TRAttributeListRef TextSourceCopyAttributes(TextSourceRef source, TRUInteger index,
     TRUInteger *length)
 {

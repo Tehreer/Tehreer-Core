@@ -117,6 +117,12 @@ TR_INTERNAL void TextSourceReadCodeUnits(TextSourceRef source, TRUInteger index,
     void *buffer);
 
 /*
+ * Returns the code units of the text in its encoding, which are kept by SheenBidi, or NULL if the
+ * text is empty. The pointer is valid until the text is next edited or the source is finalized.
+ */
+TR_INTERNAL const void *TextSourceGetCodeUnitsPtr(TextSourceRef source);
+
+/*
  * Copies the attributes of the code unit at the index, which MUST be within the text, and gets the
  * number of code units from it that have the same attributes. The list is the caller's to release.
  * Returns NULL if there are no attributes or on failure.

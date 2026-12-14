@@ -221,6 +221,19 @@ TR_PUBLIC TRBoolean TRTypesetterGetCodeUnits(TRTypesetterRef typesetter, TRUInte
     TRUInteger length, void *buffer);
 
 /**
+ * Returns a direct pointer to the code units of the text, which are stored in the encoding of the
+ * typesetter, without copying them. There are `TRTypesetterGetLength()` code units, which are not
+ * terminated by a null. It can be called while the typesetter is in an editing batch.
+ *
+ * @param typesetter
+ *      The typesetter.
+ * @return
+ *      A pointer to the code units, which is owned by the typesetter and can be `NULL` if the text
+ *      is empty. It is valid until the text is next edited or the typesetter is released.
+ */
+TR_PUBLIC const void *TRTypesetterGetCodeUnitsPtr(TRTypesetterRef typesetter);
+
+/**
  * Copies the attributes active at `index`, and the length of the run over which they apply (the
  * extent, starting at `index`, over which the attribute set stays the same). The list has an
  * attribute for each type that is set at the index.
