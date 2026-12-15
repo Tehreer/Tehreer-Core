@@ -198,6 +198,8 @@ static TRUInteger FindBackwardBreak(TextSourceRef source, TRFloat extent, BreakT
 {
     TRUInteger backwardIndex = endIndex;
     TRUInteger cursor = endIndex;
+    TRUInteger wsStart = TextSourceGetTrailingWhitespaceStart(source, clampedStart, endIndex);
+    TRFloat wsExtent = TextSourceMeasureRange(source, wsStart, endIndex);
     TRFloat measurement = 0.0f;
 
     while (cursor > clampedStart) {
@@ -214,11 +216,11 @@ static TRUInteger FindBackwardBreak(TextSourceRef source, TRFloat extent, BreakT
 
         measurement += TextSourceMeasureRange(source, startIndex, backwardIndex);
 
-        if (measurement > extent) {
-            /* Break if excluding the extent of the whitespace helps. */
-            if (FitsWithoutWhitespace(source, measurement, extent, startIndex, backwardIndex)) {
-                backwardIndex = startIndex;
-            }
+        /*
+         * Only the whitespace at the end of the line may go past the extent. The whitespace of the
+         * other segments is inside of the line or at its start, so it is measured.
+         */
+        if ((measurement - wsExtent) > extent) {
             break;
         }
 

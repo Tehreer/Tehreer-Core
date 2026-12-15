@@ -54,6 +54,7 @@ void FaceMetadataTests::run() {
     testPalettes();
     testPaletteFlags();
     testOversizedPalettes();
+    testWidthClassOutOfRange();
     testIndependentOfFace();
     testRetainRelease();
 }
@@ -361,6 +362,64 @@ void FaceMetadataTests::testOversizedPalettes() {
     MutexLock(&freetype->mutex);
     FT_Done_Face(ftFace);
     MutexUnlock(&freetype->mutex);
+}
+
+/* Sets the width class in the OS/2 table of a font. */
+static vector<uint8_t> makeFontWithWidthClass(const char *fontName, uint16_t widthClass) {
+    ifstream stream(testFontPath(fontName), ios::binary);
+    vector<uint8_t> data((istreambuf_iterator<char>(stream)), istreambuf_iterator<char>());
+    size_t tableCount = (data[4] << 8) | data[5];
+    size_t tableOffset = 0;
+
+    for (size_t i = 0; i < tableCount && tableOffset == 0; i++) {
+        size_t record = 12 + (i * 16);
+
+        if (memcmp(&data[record], "OS/2", 4) == 0) {
+            tableOffset = (data[record + 8] << 24) | (data[record + 9] << 16)
+                | (data[record + 10] << 8) | data[record + 11];
+        }
+    }
+    assert(tableOffset != 0);
+
+    writeUInt16(data, tableOffset + 6, widthClass);
+
+    return data;
+}
+
+void FaceMetadataTests::testWidthClassOutOfRange() {
+    struct Case {
+        uint16_t widthClass;
+        TRWidth width;
+    };
+    const Case cases[] = {
+        { 0, TRWidthUltraCondensed },
+        { 7, TRWidthExpanded },
+        { 10, TRWidthUltraExpanded },
+        { 65535, TRWidthUltraExpanded }
+    };
+    FreeTypeRef freetype = FreeTypeGetDefault();
+
+    /* A width class outside of 1 to 9 is clamped to the nearest width. */
+    for (const Case &item : cases) {
+        vector<uint8_t> data = makeFontWithWidthClass("Roboto-Regular.abc.ttf", item.widthClass);
+        FT_Face ftFace = nullptr;
+
+        MutexLock(&freetype->mutex);
+        FT_Error error = FT_New_Memory_Face(freetype->library, data.data(),
+            static_cast<FT_Long>(data.size()), 0, &ftFace);
+        MutexUnlock(&freetype->mutex);
+        assert(error == FT_Err_Ok);
+
+        FaceMetadataRef metadata = FaceMetadataCreate(ftFace);
+        assert(metadata != nullptr);
+        assert(metadata->width == item.width);
+
+        FaceMetadataRelease(metadata);
+
+        MutexLock(&freetype->mutex);
+        FT_Done_Face(ftFace);
+        MutexUnlock(&freetype->mutex);
+    }
 }
 
 void FaceMetadataTests::testIndependentOfFace() {

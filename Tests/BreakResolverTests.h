@@ -33,8 +33,10 @@ private:
     void testForwardSubranges();
     void testForwardStopsAtParagraph();
     void testBackwardLineBreaks();
+    void testBackwardTrailingWhitespace();
     void testBackwardCharacterBreaks();
     void testBackwardAtLeastOneCharacter();
+    void testBackwardNeverExceedsExtent();
     void testBackwardStopsAtParagraph();
     void testSurrogatePairsAreNotCut();
     void testMixedSizes();

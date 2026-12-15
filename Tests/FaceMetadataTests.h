@@ -36,6 +36,7 @@ private:
     void testPalettes();
     void testPaletteFlags();
     void testOversizedPalettes();
+    void testWidthClassOutOfRange();
     void testIndependentOfFace();
     void testRetainRelease();
 };

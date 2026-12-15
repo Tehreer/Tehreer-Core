@@ -20,6 +20,7 @@
 #include <vector>
 
 #include <Tehreer/TRAttribute.h>
+#include <Tehreer/TRComposedLine.h>
 #include <Tehreer/TRReplacement.h>
 #include <Tehreer/TRTypesetter.h>
 
@@ -39,8 +40,10 @@ void BreakResolverTests::run() {
     testForwardSubranges();
     testForwardStopsAtParagraph();
     testBackwardLineBreaks();
+    testBackwardTrailingWhitespace();
     testBackwardCharacterBreaks();
     testBackwardAtLeastOneCharacter();
+    testBackwardNeverExceedsExtent();
     testBackwardStopsAtParagraph();
     testSurrogatePairsAreNotCut();
     testMixedSizes();
@@ -173,15 +176,31 @@ void BreakResolverTests::testBackwardLineBreaks() {
     assert(f.backward(0, 7, 5000.0f) == 3);
     assert(f.backward(0, 7, 4243.0f) == 3);
     assert(f.backward(0, 7, 2263.0f) == 5);
-    assert(f.backward(0, 7, 6506.0f) == 0);
+
+    /* The space after the first word is inside of the line, so it is measured. */
+    assert(f.backward(0, 7, 7413.0f) == 3);
+    assert(f.backward(0, 7, 6506.0f) == 3);
+}
+
+void BreakResolverTests::testBackwardTrailingWhitespace() {
+    Fixture f(u"ab c ab");
+
+    /* The space at the end of the range is not measured, as the line ends with it. */
+    assert(f.backward(0, 5, 4243.0f) == 0);
+    assert(f.backward(0, 5, 4242.0f) == 3);
+    assert(f.backward(0, 5, 1072.0f) == 3);
 }
 
 void BreakResolverTests::testBackwardCharacterBreaks() {
     Fixture f(u"ab c ab");
 
     assert(f.backward(0, 7, 100000.0f, TRBreakModeCharacter) == 0);
-    assert(f.backward(0, 7, 3000.0f, TRBreakModeCharacter) == 4);
-    assert(f.backward(0, 7, 2300.0f, TRBreakModeCharacter) == 4);
+    assert(f.backward(0, 7, 3171.0f, TRBreakModeCharacter) == 4);
+
+    /* A space at the start of the line is measured. */
+    assert(f.backward(0, 7, 3170.0f, TRBreakModeCharacter) == 5);
+    assert(f.backward(0, 7, 3000.0f, TRBreakModeCharacter) == 5);
+    assert(f.backward(0, 7, 2300.0f, TRBreakModeCharacter) == 5);
     assert(f.backward(0, 7, 1200.0f, TRBreakModeCharacter) == 6);
 }
 
@@ -194,6 +213,25 @@ void BreakResolverTests::testBackwardAtLeastOneCharacter() {
     assert(f.backward(0, 7, 100.0f, TRBreakModeCharacter) == 6);
     assert(f.backward(0, 4, 100.0f) == 3);
     assert(f.backward(0, 1, 100.0f) == 0);
+}
+
+void BreakResolverTests::testBackwardNeverExceedsExtent() {
+    Fixture f(u"abc abc abc abc abc abc abc abc");
+    const TRUInteger length = 31;
+
+    /* A line that has more than one character fits in the extent, without its trailing whitespace. */
+    for (TRBreakMode mode : { TRBreakModeLine, TRBreakModeCharacter }) {
+        for (TRFloat extent = 500.0f; extent < 30000.0f; extent += 250.0f) {
+            TRUInteger start = f.backward(0, length, extent, mode);
+            TRComposedLineRef line = TRTypesetterCreateSimpleLine(f.typesetter, start,
+                length - start, 0.0f);
+            TRFloat width = TRComposedLineGetWidth(line)
+                - TRComposedLineGetTrailingWhitespaceExtent(line);
+
+            assert(length - start == 1 || width <= extent);
+            TRComposedLineRelease(line);
+        }
+    }
 }
 
 void BreakResolverTests::testBackwardStopsAtParagraph() {
