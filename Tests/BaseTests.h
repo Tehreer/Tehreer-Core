@@ -32,6 +32,7 @@ private:
     void testInvalidIndex();
     void testIndexAndRangeValidity();
     void testTypeSizes();
+    void testVersion();
 };
 
 }

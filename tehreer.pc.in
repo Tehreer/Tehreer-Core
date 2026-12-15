@@ -1,12 +1,11 @@
-prefix=@CMAKE_INSTALL_PREFIX@
-includedir=${prefix}/@CMAKE_INSTALL_INCLUDEDIR@
-libdir=${prefix}/@CMAKE_INSTALL_LIBDIR@
+prefix=@TEHREER_PKGCONFIG_PREFIX@
+includedir=@TEHREER_PKGCONFIG_INCLUDEDIR@
+libdir=@TEHREER_PKGCONFIG_LIBDIR@
 
 Name: Tehreer
 Description: Text engine core for all major operating systems
 URL: https://github.com/Tehreer/Tehreer-Core
 Version: @PROJECT_VERSION@
-Requires: sheenbidi
-Libs: -L${libdir} -lTehreer
-Libs.private: -lharfbuzz -lfreetype -lunibreak
+Libs: -L${libdir}@TEHREER_PKGCONFIG_LIBS@
+Libs.private:@TEHREER_PKGCONFIG_LIBS_PRIVATE@
 Cflags: -I${includedir}@TEHREER_PKGCONFIG_CFLAGS@

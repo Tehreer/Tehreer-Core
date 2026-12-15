@@ -561,8 +561,108 @@ install(
     ${ConfigPackageLocation}
 )
 
-configure_file(tehreer.pc.in ${CMAKE_CURRENT_BINARY_DIR}/tehreer.pc @ONLY)
+# ------------------------------------------------------------------------------
+# pkg-config
+# ------------------------------------------------------------------------------
+
+# Turns the link interface of a bundled dependency into linker flags for pkg-config.
+function(append_pkgconfig_link_flags TARGET OUTPUT)
+  set(FLAGS "${${OUTPUT}}")
+  get_target_property(LINK_LIBRARIES ${TARGET} INTERFACE_LINK_LIBRARIES)
+
+  foreach(LIBRARY IN LISTS LINK_LIBRARIES)
+    string(REGEX REPLACE "^\\$<LINK_ONLY:(.+)>$" "\\1" LIBRARY "${LIBRARY}")
+
+    # The imported targets of the system libraries are local to the dependency, but the
+    # libraries they found are cached.
+    if(LIBRARY STREQUAL "ZLIB::ZLIB")
+      set(LIBRARY "${ZLIB_LIBRARY_RELEASE}")
+    elseif(LIBRARY STREQUAL "BZip2::BZip2")
+      set(LIBRARY "${BZIP2_LIBRARY_RELEASE}")
+    elseif(LIBRARY STREQUAL "PNG::PNG")
+      set(LIBRARY "${PNG_LIBRARY_RELEASE}")
+    endif()
+
+    if(LIBRARY STREQUAL "" OR LIBRARY MATCHES "-NOTFOUND$" OR TARGET ${LIBRARY})
+      # Bundled targets are listed on their own.
+    elseif(LIBRARY STREQUAL "Threads::Threads")
+      if(UNIX AND NOT APPLE)
+        string(APPEND FLAGS " -pthread")
+      endif()
+    elseif(IS_ABSOLUTE "${LIBRARY}")
+      get_filename_component(DIRECTORY "${LIBRARY}" DIRECTORY)
+      get_filename_component(NAME "${LIBRARY}" NAME_WE)
+      string(REGEX REPLACE "^lib" "" NAME "${NAME}")
+      if(NOT DIRECTORY IN_LIST CMAKE_C_IMPLICIT_LINK_DIRECTORIES
+         AND NOT FLAGS MATCHES " -L${DIRECTORY}( |$)")
+        string(APPEND FLAGS " -L${DIRECTORY}")
+      endif()
+      string(APPEND FLAGS " -l${NAME}")
+    elseif(LIBRARY MATCHES "^-")
+      string(APPEND FLAGS " ${LIBRARY}")
+    elseif(NOT LIBRARY MATCHES "::|\\$<")
+      string(APPEND FLAGS " -l${LIBRARY}")
+    else()
+      message(WARNING "${TARGET} links ${LIBRARY}, which tehreer.pc does not list")
+    endif()
+  endforeach()
+
+  set(${OUTPUT} "${FLAGS}" PARENT_SCOPE)
+endfunction()
+
+# Paths relative to the .pc file, so the package works from any install prefix.
+file(RELATIVE_PATH TEHREER_PKGCONFIG_UP "/${CMAKE_INSTALL_LIBDIR}/pkgconfig" "/")
+string(REGEX REPLACE "/$" "" TEHREER_PKGCONFIG_UP "${TEHREER_PKGCONFIG_UP}")
+set(TEHREER_PKGCONFIG_PREFIX "\${pcfiledir}/${TEHREER_PKGCONFIG_UP}")
+foreach(DIRECTORY INCLUDEDIR LIBDIR)
+  if(IS_ABSOLUTE "${CMAKE_INSTALL_${DIRECTORY}}")
+    set(TEHREER_PKGCONFIG_${DIRECTORY} "${CMAKE_INSTALL_${DIRECTORY}}")
+  else()
+    set(TEHREER_PKGCONFIG_${DIRECTORY} "\${prefix}/${CMAKE_INSTALL_${DIRECTORY}}")
+  endif()
+endforeach()
+
+# The bundled dependencies are installed next to the library under their own file names.
+set(TEHREER_PKGCONFIG_DEPENDENCIES "")
+foreach(DEPENDENCY harfbuzz freetype unibreak)
+  string(APPEND TEHREER_PKGCONFIG_DEPENDENCIES " -l$<TARGET_FILE_BASE_NAME:${DEPENDENCY}>")
+endforeach()
+foreach(DEPENDENCY harfbuzz freetype)
+  append_pkgconfig_link_flags(${DEPENDENCY} TEHREER_PKGCONFIG_DEPENDENCIES)
+endforeach()
+foreach(LIBRARY IN LISTS CMAKE_CXX_IMPLICIT_LINK_LIBRARIES)
+  if(LIBRARY MATCHES "^(c\\+\\+|stdc\\+\\+)$")
+    string(APPEND TEHREER_PKGCONFIG_DEPENDENCIES " -l${LIBRARY}")
+    break()
+  endif()
+endforeach()
+if(UNIX AND NOT APPLE)
+  string(APPEND TEHREER_PKGCONFIG_DEPENDENCIES " -lm")
+endif()
+
+get_target_property(SHEENBIDI_DEFINITIONS SheenBidi INTERFACE_COMPILE_DEFINITIONS)
+foreach(DEFINITION IN LISTS SHEENBIDI_DEFINITIONS)
+  if(DEFINITION AND NOT DEFINITION MATCHES "-NOTFOUND$")
+    string(APPEND TEHREER_PKGCONFIG_CFLAGS " -D${DEFINITION}")
+  endif()
+endforeach()
+
+# A static library has no shared variant, so everything it needs goes in Libs.
+set(TEHREER_PKGCONFIG_LIBS " -l$<TARGET_FILE_BASE_NAME:Tehreer> -l$<TARGET_FILE_BASE_NAME:SheenBidi>")
+get_target_property(TEHREER_TYPE Tehreer TYPE)
+if(TEHREER_TYPE STREQUAL "STATIC_LIBRARY")
+  string(APPEND TEHREER_PKGCONFIG_LIBS "${TEHREER_PKGCONFIG_DEPENDENCIES}")
+  set(TEHREER_PKGCONFIG_LIBS_PRIVATE "")
+else()
+  set(TEHREER_PKGCONFIG_LIBS_PRIVATE "${TEHREER_PKGCONFIG_DEPENDENCIES}")
+endif()
+
+configure_file(tehreer.pc.in ${CMAKE_CURRENT_BINARY_DIR}/tehreer.pc.in @ONLY)
+file(GENERATE
+  OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/pkgconfig/$<CONFIG>/tehreer.pc
+  INPUT ${CMAKE_CURRENT_BINARY_DIR}/tehreer.pc.in
+)
 install(
-  FILES ${CMAKE_CURRENT_BINARY_DIR}/tehreer.pc
+  FILES ${CMAKE_CURRENT_BINARY_DIR}/pkgconfig/$<CONFIG>/tehreer.pc
   DESTINATION ${CMAKE_INSTALL_LIBDIR}/pkgconfig
 )

@@ -2,7 +2,7 @@ name: Linux CI
 
 on:
   push:
-    branches: [master, develop]
+    branches: [main, develop]
     paths-ignore:
       - '*.md'
   pull_request:
@@ -60,6 +60,43 @@ jobs:
             -DFT_REQUIRE_PNG=ON \
             -DCMAKE_BUILD_TYPE=Release
           cmake --build build-release --parallel
+
+      - name: Link Through pkg-config
+        run: |
+          cmake --install build-release --prefix "$RUNNER_TEMP/tehreer"
+          cat > "$RUNNER_TEMP/consumer.c" << 'EOF'
+          #include <stdio.h>
+          #include <string.h>
+          #include <Tehreer/Tehreer.h>
+
+          int main(int argc, char **argv)
+          {
+              const char *string = "Hello, world!";
+              TRFontFileRef fontFile = TRFontFileCreateFromPath(argv[1]);
+              TRAttribute defaults[2];
+              TRMutableTypesetterRef typesetter;
+              int status;
+
+              (void)argc;
+              defaults[0].type = TRAttributeTypeface;
+              defaults[0].value.typeface = TRFontFileGetTypeface(fontFile, 0);
+              defaults[1].type = TRAttributeTypeSize;
+              defaults[1].value.typeSize = 16.0f;
+
+              typesetter = TRTypesetterCreateMutable(TRStringEncodingUTF8, defaults, 2);
+              TRTypesetterAppendCodeUnits(typesetter, string, strlen(string));
+              status = strcmp(TRVersionGetString(), TEHREER_VERSION_STRING) != 0
+                    || TRTypesetterGetLength(typesetter) != strlen(string);
+              printf("Tehreer %s\n", TRVersionGetString());
+
+              TRTypesetterRelease(typesetter);
+              TRFontFileRelease(fontFile);
+              return status;
+          }
+          EOF
+          export PKG_CONFIG_PATH="$RUNNER_TEMP/tehreer/lib/pkgconfig"
+          $CC -std=c89 "$RUNNER_TEMP/consumer.c" $(pkg-config --cflags --libs tehreer) -o "$RUNNER_TEMP/consumer"
+          "$RUNNER_TEMP/consumer" Tests/Fonts/Roboto-Regular.abc.ttf
 
       - name: Build in Debug Mode
         run: |

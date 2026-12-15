@@ -16,6 +16,9 @@
 
 #include <cassert>
 #include <cstddef>
+#include <cstring>
+
+#include <Tehreer/TRVersion.h>
 
 extern "C" {
 #include <API/TRBase.h>
@@ -33,6 +36,7 @@ void BaseTests::run() {
     testInvalidIndex();
     testIndexAndRangeValidity();
     testTypeSizes();
+    testVersion();
 }
 
 void BaseTests::testTagMake() {
@@ -87,6 +91,17 @@ void BaseTests::testTypeSizes() {
     assert(sizeof(TRBoolean) == 1);
     assert(sizeof(TRInteger) == sizeof(void *));
     assert(sizeof(TRUInteger) == sizeof(void *));
+}
+
+void BaseTests::testVersion() {
+    const char *version = TRVersionGetString();
+
+    /* The linked library reports the version of the headers it was built with. */
+    assert(version != nullptr);
+    assert(std::strcmp(version, TEHREER_VERSION_STRING) == 0);
+    assert(TEHREER_VERSION_MAJOR == 0);
+    assert(TEHREER_VERSION_MINOR == 1);
+    assert(TEHREER_VERSION_PATCH == 0);
 }
 
 #ifdef STANDALONE_TESTING
