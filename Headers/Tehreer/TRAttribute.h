@@ -98,8 +98,8 @@ typedef TRUInt32 TRTextAlignment;
  * change of them. The language is the OpenType tag of a language, which makes the font pick the
  * forms of it, as for the Han characters of Japanese or Chinese, or the dotted and dotless i of
  * Turkish; `TRShapingEngineGetLanguageTagForName()` makes it from a name in the form of BCP 47, and
- * it is the default language if it is not set. The font features are the settings that are applied on
- * top of the defaults of the font, e.g. `smcp` for small capitals or `tnum` for tabular figures.
+ * it is the default language if it is not set. The font features are the settings that are applied
+ * on top of the defaults of the font, e.g. `smcp` for small capitals or `tnum` for tabular figures.
  *
  * The indents of a paragraph are measured from the leading edge, except the tail indent: if it is
  * positive, it is the distance from the leading edge to the trailing margin, and if it is zero or

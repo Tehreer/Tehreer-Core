@@ -259,11 +259,11 @@ if(BUILD_TESTS)
     ShapingEngineTests
     SpinOnceTests
     TextBufferTests
-    TypesetterBoundaryTests
-    TypesetterTextTests
     TypefaceManagerTests
     TypefaceTests
+    TypesetterBoundaryTests
     TypesetterTests
+    TypesetterTextTests
   )
 
   set(PathTests

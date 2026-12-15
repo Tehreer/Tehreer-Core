@@ -371,6 +371,7 @@ static void ResolveAttributes(FrameContext *context, TRFrameResolverRef resolver
             context->lineExtent);
     line->origin.y = context->occupiedHeight + line->ascent;
     line->intrinsicMargin = context->layoutWidth - context->lineExtent;
+    line->leftMargin = context->leftIndent;
     line->flushFactor = context->flushFactor;
 }
 
@@ -550,8 +551,8 @@ static void TruncateLastLine(FrameContext *context, TRFrameResolverRef resolver,
     context->occupiedHeight = context->lastHeight;
 
     /* Create the truncated line and resolve its attributes. */
-    token = TokenResolverCreateTokenLine(typesetter, lastStart, frameEnd, resolver->truncationPlace,
-        NULL, 0, TRStringEncodingUTF16);
+    token = TokenResolverCreateTokenLine(&typesetter->source, lastStart, frameEnd,
+        resolver->truncationPlace, NULL, 0, TRStringEncodingUTF16);
 
     if (token) {
         TRComposedLine *line;
@@ -685,19 +686,14 @@ static void JustifyLine(FrameContext *context, TRFrameResolverRef resolver, TRUI
 
         /* The line is shown as it is if it cannot be justified. */
         if (justified) {
-            TRFloat marginalLeft = 0.0f;
-            TRFloat alignedLeft;
-
-            alignedLeft = TRComposedLineGetPenOffset(justified,
+            TRFloat alignedLeft = TRComposedLineGetPenOffset(justified,
                 line->flushFactor, availableWidth);
 
-            if ((justified->paragraphLevel & 1) == 0) {
-                marginalLeft = line->intrinsicMargin;
-            }
-
-            justified->origin.x = marginalLeft + alignedLeft;
+            /* The line sits between the margins of its paragraph, as it did before. */
+            justified->origin.x = line->leftMargin + alignedLeft;
             justified->origin.y = line->origin.y;
             justified->intrinsicMargin = line->intrinsicMargin;
+            justified->leftMargin = line->leftMargin;
             justified->flushFactor = line->flushFactor;
 
             /* Setup the line metrics. */

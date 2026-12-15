@@ -22,7 +22,6 @@
 #include <Tehreer/TRAttribute.h>
 #include <Tehreer/TRReplacement.h>
 #include <Tehreer/TRTypesetter.h>
-#include <Tehreer/TRTypesetter.h>
 
 #include "TestText.h"
 #include "TestTypeface.h"

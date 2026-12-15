@@ -169,8 +169,8 @@ TRUInteger TRTypesetterGetLength(TRTypesetterRef typesetter)
 TRBoolean TRTypesetterGetCodeUnits(TRTypesetterRef typesetter, TRUInteger index,
     TRUInteger length, void *buffer)
 {
-    TRUInteger textLength = TRTypesetterGetLength(typesetter);
     TRBoolean isCopied = TRFalse;
+    TRUInteger textLength = TRTypesetterGetLength(typesetter);
 
     if (buffer && RangeIsValid(index, length, textLength)) {
         TextSourceReadCodeUnits(&typesetter->source, index, length, buffer);
@@ -203,80 +203,27 @@ TRAttributeListRef TRTypesetterCopyAttributes(TRTypesetterRef typesetter, TRUInt
     return attributes;
 }
 
-/*
- * The end and the start of a paragraph are boundaries of every type, so a search never leaves the
- * paragraph that holds the code unit it starts from. The breaks inside of it are classified with
- * the paragraph, whether it is shaped or not.
- */
-TRUInteger TRTypesetterFindBoundary(TRTypesetterRef typesetter, TRUInteger index,
-    TRBoundaryType type, TRBoundaryDirection direction)
-{
-    TRUInteger length = TRTypesetterGetLength(typesetter);
-    TRBoolean isForward = (direction == TRBoundaryDirectionForward);
-    TRBoolean isSearchable = (isForward ? index < length : (index > 0 && index <= length));
-    TRUInteger boundary = TRInvalidIndex;
-
-    if (isSearchable && !typesetter->isEditing && IsBoundaryTypeValid(type)
-            && (isForward || direction == TRBoundaryDirectionBackward)) {
-        ParagraphInfo paragraph;
-        TRUInteger offset = TRInvalidIndex;
-
-        TextSourceGetParagraph(&typesetter->source, isForward ? index : index - 1, &paragraph);
-
-        if (type == TRBoundaryTypeParagraph) {
-            offset = (isForward ? paragraph.end - paragraph.start : 0);
-        } else if (paragraph.shaped) {
-            BreakClassifierRef breaks = paragraph.shaped->breaks;
-            BreakType breakType = GetBoundaryBreakType(type);
-            TRUInteger from = index - paragraph.start;
-
-            offset = (isForward
-                      ? BreakClassifierGetForwardBreak(breaks, breakType, from,
-                                                       paragraph.end - paragraph.start)
-                      : BreakClassifierGetBackwardBreak(breaks, breakType, from, 0));
-        }
-
-        if (offset != TRInvalidIndex) {
-            boundary = paragraph.start + offset;
-        }
-    }
-
-    return boundary;
-}
-
-TRRange TRTypesetterGetBoundaryRange(TRTypesetterRef typesetter, TRUInteger index,
-    TRBoundaryType type)
-{
-    TRUInteger length = TRTypesetterGetLength(typesetter);
-    TRRange range = { TRInvalidIndex, 0 };
-
-    if (index == length && !typesetter->isEditing && IsBoundaryTypeValid(type)) {
-        range.index = length;
-    } else if (index < length) {
-        TRUInteger end = TRTypesetterFindBoundary(typesetter, index, type,
-            TRBoundaryDirectionForward);
-        TRUInteger start = TRTypesetterFindBoundary(typesetter, index + 1, type,
-            TRBoundaryDirectionBackward);
-
-        if (start != TRInvalidIndex && end != TRInvalidIndex) {
-            range.index = start;
-            range.length = end - start;
-        }
-    }
-
-    return range;
-}
-
 /* ---------- Editing ---------- */
 
 void TRTypesetterBeginEditing(TRMutableTypesetterRef typesetter)
 {
+    /*
+     * The typesetter MUST be mutable, and MUST NOT be in an editing batch, as batches do not
+     * nest.
+     */
+    TRAssert(typesetter->isMutable);
+    TRAssert(!typesetter->isEditing);
+
     TextSourceBeginEditing(&typesetter->source);
     typesetter->isEditing = TRTrue;
 }
 
 void TRTypesetterEndEditing(TRMutableTypesetterRef typesetter)
 {
+    /* The typesetter MUST be mutable, and MUST be in an editing batch. */
+    TRAssert(typesetter->isMutable);
+    TRAssert(typesetter->isEditing);
+
     TextSourceEndEditing(&typesetter->source);
     typesetter->isEditing = TRFalse;
 }
@@ -350,8 +297,8 @@ TRBoolean TRTypesetterReplaceCodeUnits(TRMutableTypesetterRef typesetter, TRUInt
 TRBoolean TRTypesetterSetAttribute(TRMutableTypesetterRef typesetter, TRUInteger index,
     TRUInteger length, const TRAttribute *attribute)
 {
-    TRUInteger textLength = TRTypesetterGetLength(typesetter);
     TRBoolean isSet = TRFalse;
+    TRUInteger textLength = TRTypesetterGetLength(typesetter);
 
     if (attribute && RangeIsValid(index, length, textLength)) {
         isSet = TextSourceSetAttribute(&typesetter->source, index, length, attribute);
@@ -363,8 +310,8 @@ TRBoolean TRTypesetterSetAttribute(TRMutableTypesetterRef typesetter, TRUInteger
 TRBoolean TRTypesetterRemoveAttribute(TRMutableTypesetterRef typesetter, TRUInteger index,
     TRUInteger length, TRAttributeType attributeType)
 {
-    TRUInteger textLength = TRTypesetterGetLength(typesetter);
     TRBoolean isRemoved = TRFalse;
+    TRUInteger textLength = TRTypesetterGetLength(typesetter);
 
     if (RangeIsValid(index, length, textLength)) {
         isRemoved = TextSourceRemoveAttribute(&typesetter->source, index, length, attributeType);
@@ -383,8 +330,7 @@ TRUInteger TRTypesetterSuggestForwardBreak(TRTypesetterRef typesetter, TRUIntege
     if (length > 0 && RangeIsValid(index, length, TRTypesetterGetLength(typesetter))
             && TRTypesetterIsShaped(typesetter, index, index + length)) {
         breakIndex = BreakResolverSuggestForwardBreak(&typesetter->source, extent, index,
-            index + length,
-            breakMode);
+            index + length, breakMode);
     }
 
     return breakIndex;
@@ -398,8 +344,7 @@ TRUInteger TRTypesetterSuggestBackwardBreak(TRTypesetterRef typesetter, TRUInteg
     if (length > 0 && RangeIsValid(index, length, TRTypesetterGetLength(typesetter))
             && TRTypesetterIsShaped(typesetter, index, index + length)) {
         breakIndex = BreakResolverSuggestBackwardBreak(&typesetter->source, extent, index,
-            index + length,
-            breakMode);
+            index + length, breakMode);
     }
 
     return breakIndex;
@@ -427,8 +372,8 @@ TRComposedLineRef TRTypesetterCreateTruncationToken(TRTypesetterRef typesetter, 
 
     if (length > 0 && RangeIsValid(index, length, TRTypesetterGetLength(typesetter))
             && TRTypesetterIsShaped(typesetter, index, index + length)) {
-        token = TokenResolverCreateTokenLine(typesetter, index, index + length, truncationPlace,
-            tokenString, tokenLength, tokenEncoding);
+        token = TokenResolverCreateTokenLine(&typesetter->source, index, index + length,
+            truncationPlace, tokenString, tokenLength, tokenEncoding);
     }
 
     return token;
@@ -461,6 +406,72 @@ TRComposedLineRef TRTypesetterCreateJustifiedLine(TRTypesetterRef typesetter, TR
     }
 
     return line;
+}
+
+/* ---------- Boundaries ---------- */
+
+/*
+ * The end and the start of a paragraph are boundaries of every type, so a search never leaves the
+ * paragraph that holds the code unit it starts from. The breaks inside of it are classified with
+ * the paragraph, whether it is shaped or not.
+ */
+TRUInteger TRTypesetterFindBoundary(TRTypesetterRef typesetter, TRUInteger index,
+    TRBoundaryType type, TRBoundaryDirection direction)
+{
+    TRUInteger boundary = TRInvalidIndex;
+    TRUInteger length = TRTypesetterGetLength(typesetter);
+    TRBoolean isForward = (direction == TRBoundaryDirectionForward);
+    TRBoolean isSearchable = (isForward ? index < length : (index > 0 && index <= length));
+
+    if (isSearchable && !typesetter->isEditing && IsBoundaryTypeValid(type)
+            && (isForward || direction == TRBoundaryDirectionBackward)) {
+        TRUInteger offset = TRInvalidIndex;
+        ParagraphInfo paragraph;
+
+        TextSourceGetParagraph(&typesetter->source, isForward ? index : index - 1, &paragraph);
+
+        if (type == TRBoundaryTypeParagraph) {
+            offset = (isForward ? paragraph.end - paragraph.start : 0);
+        } else if (paragraph.shaped) {
+            BreakClassifierRef breaks = paragraph.shaped->breaks;
+            BreakType breakType = GetBoundaryBreakType(type);
+            TRUInteger from = index - paragraph.start;
+
+            offset = (isForward
+                      ? BreakClassifierGetForwardBreak(breaks, breakType, from,
+                                                       paragraph.end - paragraph.start)
+                      : BreakClassifierGetBackwardBreak(breaks, breakType, from, 0));
+        }
+
+        if (offset != TRInvalidIndex) {
+            boundary = paragraph.start + offset;
+        }
+    }
+
+    return boundary;
+}
+
+TRRange TRTypesetterGetBoundaryRange(TRTypesetterRef typesetter, TRUInteger index,
+    TRBoundaryType type)
+{
+    TRUInteger length = TRTypesetterGetLength(typesetter);
+    TRRange range = { TRInvalidIndex, 0 };
+
+    if (index == length && !typesetter->isEditing && IsBoundaryTypeValid(type)) {
+        range.index = length;
+    } else if (index < length) {
+        TRUInteger end = TRTypesetterFindBoundary(typesetter, index, type,
+            TRBoundaryDirectionForward);
+        TRUInteger start = TRTypesetterFindBoundary(typesetter, index + 1, type,
+            TRBoundaryDirectionBackward);
+
+        if (start != TRInvalidIndex && end != TRInvalidIndex) {
+            range.index = start;
+            range.length = end - start;
+        }
+    }
+
+    return range;
 }
 
 TRTypesetterRef TRTypesetterRetain(TRTypesetterRef typesetter)

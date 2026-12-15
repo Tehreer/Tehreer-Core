@@ -294,9 +294,8 @@ TR_PUBLIC TRFloat TRFrameResolverGetJustificationLevel(TRFrameResolverRef resolv
 
 /**
  * Sets the justification level, from 0.0 to 1.0. A lower level keeps the words closer, while a
- * higher level spreads them to the width of the frame. It is 1.0 by default. The width of the
- * justified lines is NaN if the level is NaN. A line is justified to
- * what is left of the width after the margins of its paragraph.
+ * higher level spreads them to the width of the frame. It is 1.0 by default. A line is justified
+ * to what is left of the width after the margins of its paragraph.
  *
  * @param resolver
  *      The resolver.

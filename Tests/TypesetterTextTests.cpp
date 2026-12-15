@@ -169,10 +169,9 @@ void TypesetterTextTests::testGetCodeUnitsPtr() {
     assert(memcmp(TRTypesetterGetCodeUnitsPtr(mutableText), "world", 5) == 0);
     TRTypesetterEndEditing(mutableText);
 
-    /* An empty text has nothing to point at, so the pointer is not read. */
+    /* An empty text has no code units to point at, so its pointer is not read. */
     TRTypesetterDeleteCodeUnits(mutableText, 0, 5);
     assert(TRTypesetterGetLength(mutableText) == 0);
-    TRTypesetterGetCodeUnitsPtr(mutableText);
     TRTypesetterRelease(mutableText);
 }
 

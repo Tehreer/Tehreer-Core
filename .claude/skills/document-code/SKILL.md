@@ -91,7 +91,7 @@ TR_PUBLIC TRTypefaceRef TRGlyphRunGetTypeface(TRGlyphRunRef run);
 
 - Use `//` or `/*!` forms, `\param` forms, or `@brief` (the first sentence is the brief).
 - Write `Retains the x.` / `Releases the x.` for `Retain`/`Release`.
-- Use `TRRange` in docs (the API takes an index and a length).
+- Describe a parameter as a `TRRange` (the API takes an index and a length; only a return value is a `TRRange`).
 - Document an implementation detail (`SheenBidi`, FreeType calls, internal structs) beyond what a caller must know.
 - Add a `@file` or `@defgroup` block.
 

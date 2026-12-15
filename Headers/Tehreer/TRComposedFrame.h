@@ -111,8 +111,8 @@ TR_PUBLIC TRComposedLineRef TRComposedFrameGetLine(TRComposedFrameRef frame, TRU
 /**
  * Returns the index of the line that has a code unit. The end index of the frame, which is the
  * insertion point after its last character, belongs to the last line. If there is no line for the
- * code unit, as for one that is below the start or above the end of the frame, or for any code unit
- * of a frame that has no lines, `TRInvalidIndex` is returned.
+ * code unit, as for one that is below the start or above the end of the frame, `TRInvalidIndex` is
+ * returned.
  *
  * @param frame
  *      The frame.
@@ -144,7 +144,7 @@ TR_PUBLIC TRUInteger TRComposedFrameGetLineIndexAtPosition(TRComposedFrameRef fr
  * Returns the start of the cluster that is under a position, which is the character that a point
  * hits, for any direction of text. The line is the one whose top and bottom have the y of the
  * position, and the x is measured from the origin of the line (see
- * `TRComposedLineGetClusterStartAtDistance`). A cluster is never split.
+ * `TRComposedLineGetClusterStartAtDistance()`). A cluster is never split.
  *
  * @param frame
  *      The frame.
@@ -152,8 +152,7 @@ TR_PUBLIC TRUInteger TRComposedFrameGetLineIndexAtPosition(TRComposedFrameRef fr
  *      The position in the coordinates of the frame.
  * @return
  *      The index of the first code unit of the cluster, or `TRInvalidIndex` if no character is
- *      there: the position is above or below the lines, outside the runs of the line, or the
- *      frame has no lines.
+ *      there: the position is above or below the lines, or outside the runs of the line.
  */
 TR_PUBLIC TRUInteger TRComposedFrameGetClusterStartAtPosition(TRComposedFrameRef frame,
     TRPoint position);

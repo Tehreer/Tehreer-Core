@@ -225,8 +225,8 @@ TR_PUBLIC TRBoolean TRComposedLineGetCodeUnitDistance(TRComposedLineRef line,
 
 /**
  * Passes the parts of the line that a range of code units covers to the function, as pairs of
- * their left and right visual edges, measured from the start of the line. There is a part for each glyph
- * run that the range touches, in the order of the runs.
+ * their left and right visual edges, measured from the start of the line. There is a part for each
+ * glyph run that the range touches, in the order of the runs.
  *
  * @param line
  *      The line.
@@ -269,7 +269,7 @@ TR_PUBLIC TRUInteger TRComposedLineGetCodeUnitIndexAtDistance(TRComposedLineRef 
  * direction of text. The distance is measured along the screen, as for the visual order of the
  * runs of a bidirectional line.
  *
- * Unlike `TRComposedLineGetCodeUnitIndexAtDistance`, which gives the closest boundary and can be
+ * Unlike `TRComposedLineGetCodeUnitIndexAtDistance()`, which gives the closest boundary and can be
  * inside a cluster, this gives the cluster that is hit. A cluster that the line cuts starts at the
  * start of the line.
  *

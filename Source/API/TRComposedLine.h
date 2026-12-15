@@ -44,6 +44,7 @@ typedef struct _TRComposedLine {
     /* Set by the frame that the line is in. */
     TRFloat flushFactor;
     TRFloat intrinsicMargin;
+    TRFloat leftMargin;
 } TRComposedLine;
 
 /*

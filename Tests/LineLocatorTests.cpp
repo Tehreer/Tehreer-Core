@@ -31,7 +31,6 @@
 #include <Tehreer/TRLineLocator.h>
 #include <Tehreer/TRRenderer.h>
 #include <Tehreer/TRTypesetter.h>
-#include <Tehreer/TRTypesetter.h>
 
 #include "TestText.h"
 #include "TestTypeface.h"

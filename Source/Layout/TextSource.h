@@ -49,7 +49,7 @@ typedef const TextSource *TextSourceRef;
 
 /*
  * A paragraph of the text, which is found from the text when it is needed. It has no shaped
- * paragraph if the typesetter is being edited.
+ * paragraph if the provider could not make one for it.
  */
 typedef struct _ParagraphInfo {
     TRUInteger start;
@@ -124,8 +124,8 @@ TR_INTERNAL const void *TextSourceGetCodeUnitsPtr(TextSourceRef source);
 
 /*
  * Copies the attributes of the code unit at the index, which MUST be within the text, and gets the
- * number of code units from it that have the same attributes. The list is the caller's to release.
- * Returns NULL if there are no attributes or on failure.
+ * number of code units from it that have the same attributes. The list is the caller's to release,
+ * and is empty if the code unit has no attributes. Returns NULL on failure.
  */
 TR_INTERNAL TRAttributeListRef TextSourceCopyAttributes(TextSourceRef source, TRUInteger index,
     TRUInteger *length);

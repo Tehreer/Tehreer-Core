@@ -150,6 +150,7 @@ TR_INTERNAL TRComposedLine *TRComposedLineCreate(TRUInteger start, TRUInteger en
             line->isTruncated = TRFalse;
             line->flushFactor = 0.0f;
             line->intrinsicMargin = 0.0f;
+            line->leftMargin = 0.0f;
 
             ResolveLineMetrics(line, trailingWhitespaceStart);
         } else {

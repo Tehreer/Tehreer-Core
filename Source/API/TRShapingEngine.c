@@ -199,6 +199,11 @@ TRShapingEngineRef TRShapingEngineCreate(void)
     return engine;
 }
 
+TRTypefaceRef TRShapingEngineGetTypeface(TRShapingEngineRef engine)
+{
+    return engine->typeface;
+}
+
 void TRShapingEngineSetTypeface(TRShapingEngineRef engine, TRTypefaceRef typeface)
 {
     if (typeface) {
@@ -211,9 +216,9 @@ void TRShapingEngineSetTypeface(TRShapingEngineRef engine, TRTypefaceRef typefac
     engine->typeface = typeface;
 }
 
-TRTypefaceRef TRShapingEngineGetTypeface(TRShapingEngineRef engine)
+TRFloat TRShapingEngineGetTypeSize(TRShapingEngineRef engine)
 {
-    return engine->typeface;
+    return engine->typeSize;
 }
 
 void TRShapingEngineSetTypeSize(TRShapingEngineRef engine, TRFloat typeSize)
@@ -221,9 +226,9 @@ void TRShapingEngineSetTypeSize(TRShapingEngineRef engine, TRFloat typeSize)
     engine->typeSize = typeSize;
 }
 
-TRFloat TRShapingEngineGetTypeSize(TRShapingEngineRef engine)
+TRTag TRShapingEngineGetScriptTag(TRShapingEngineRef engine)
 {
-    return engine->typeSize;
+    return engine->scriptTag;
 }
 
 void TRShapingEngineSetScriptTag(TRShapingEngineRef engine, TRTag scriptTag)
@@ -231,9 +236,9 @@ void TRShapingEngineSetScriptTag(TRShapingEngineRef engine, TRTag scriptTag)
     engine->scriptTag = scriptTag;
 }
 
-TRTag TRShapingEngineGetScriptTag(TRShapingEngineRef engine)
+TRTag TRShapingEngineGetLanguageTag(TRShapingEngineRef engine)
 {
-    return engine->scriptTag;
+    return engine->languageTag;
 }
 
 void TRShapingEngineSetLanguageTag(TRShapingEngineRef engine, TRTag languageTag)
@@ -241,9 +246,9 @@ void TRShapingEngineSetLanguageTag(TRShapingEngineRef engine, TRTag languageTag)
     engine->languageTag = languageTag;
 }
 
-TRTag TRShapingEngineGetLanguageTag(TRShapingEngineRef engine)
+TRWritingDirection TRShapingEngineGetWritingDirection(TRShapingEngineRef engine)
 {
-    return engine->languageTag;
+    return engine->writingDirection;
 }
 
 void TRShapingEngineSetWritingDirection(TRShapingEngineRef engine,
@@ -252,9 +257,9 @@ void TRShapingEngineSetWritingDirection(TRShapingEngineRef engine,
     engine->writingDirection = writingDirection;
 }
 
-TRWritingDirection TRShapingEngineGetWritingDirection(TRShapingEngineRef engine)
+TRShapingOrder TRShapingEngineGetShapingOrder(TRShapingEngineRef engine)
 {
-    return engine->writingDirection;
+    return engine->shapingOrder;
 }
 
 void TRShapingEngineSetShapingOrder(TRShapingEngineRef engine, TRShapingOrder shapingOrder)
@@ -262,9 +267,14 @@ void TRShapingEngineSetShapingOrder(TRShapingEngineRef engine, TRShapingOrder sh
     engine->shapingOrder = shapingOrder;
 }
 
-TRShapingOrder TRShapingEngineGetShapingOrder(TRShapingEngineRef engine)
+const TROpenTypeFeature *TRShapingEngineGetOpenTypeFeaturesPtr(TRShapingEngineRef engine)
 {
-    return engine->shapingOrder;
+    return engine->features;
+}
+
+TRUInteger TRShapingEngineGetOpenTypeFeatureCount(TRShapingEngineRef engine)
+{
+    return engine->featureCount;
 }
 
 TRBoolean TRShapingEngineSetOpenTypeFeatures(TRShapingEngineRef engine,
@@ -295,16 +305,6 @@ TRBoolean TRShapingEngineSetOpenTypeFeatures(TRShapingEngineRef engine,
     }
 
     return isSet;
-}
-
-const TROpenTypeFeature *TRShapingEngineGetOpenTypeFeaturesPtr(TRShapingEngineRef engine)
-{
-    return engine->features;
-}
-
-TRUInteger TRShapingEngineGetOpenTypeFeatureCount(TRShapingEngineRef engine)
-{
-    return engine->featureCount;
 }
 
 TRShapingResultRef TRShapingEngineCreateShapingResult(TRShapingEngineRef engine, const void *codeUnits,

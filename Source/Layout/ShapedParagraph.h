@@ -26,7 +26,9 @@
 /*
  * What a typesetter knows of a paragraph, which SheenBidi keeps as the user info of the paragraph.
  * It is made when an edit creates or changes the paragraph, shared by the copies of the text, and
- * never changes after that, so it can be used from multiple threads.
+ * its shaping never changes after that, so it can be used from multiple threads. Only the flag of
+ * its first claim is written afterwards, by SheenBidi when it retains the paragraph, which happens
+ * in the thread that edits the text.
  *
  * Everything in it is relative to the start of the paragraph, since an edit before the paragraph
  * moves it without changing it. The runs are in the order of the code units and cover all of them

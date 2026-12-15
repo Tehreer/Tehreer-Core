@@ -23,14 +23,14 @@
 
 #include <API/TRBase.h>
 #include <API/TRComposedLine.h>
-#include <API/TRTypesetter.h>
+#include <Layout/TextSource.h>
 
 /*
  * Creates the line of a truncation token. It is shaped with the typeface and the size of the text
  * at the place of the truncation in the range, which MUST NOT be empty. If no token string is
  * given, it is an ellipsis, or three dots if the typeface has no ellipsis. Returns NULL on failure.
  */
-TR_INTERNAL TRComposedLine *TokenResolverCreateTokenLine(TRTypesetterRef typesetter,
+TR_INTERNAL TRComposedLine *TokenResolverCreateTokenLine(TextSourceRef source,
     TRUInteger start, TRUInteger end, TRTruncationPlace truncationPlace, const void *tokenString,
     TRUInteger tokenLength, TRStringEncoding tokenEncoding);
 

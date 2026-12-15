@@ -679,7 +679,10 @@ TR_INTERNAL TRComposedLine *LineResolverCreateJustifiedLine(TextSourceRef source
     TRUInteger wordEnd = TextSourceGetTrailingWhitespaceStart(source, start, end);
     TRFloat actualWidth = TextSourceMeasureRange(source, start, wordEnd);
     TRFloat extraWidth = justificationExtent - actualWidth;
-    TRFloat availableWidth = extraWidth * justificationFactor;
+    /* The factor is clamped to [0, 1], in an order that keeps a NaN factor as it is. */
+    TRFloat clampedFactor = NumberMin(1.0f, NumberMax(0.0f, justificationFactor));
+    /* A factor of 0 leaves the line as it is, also for an extent whose product with it is NaN. */
+    TRFloat availableWidth = (clampedFactor == 0.0f ? 0.0f : extraWidth * clampedFactor);
     TRUInteger innerSpaceCount = ComputeSpaceCount(source, wordStart, wordEnd);
     TRBoolean isJustified = TRFalse;
     RunList list;

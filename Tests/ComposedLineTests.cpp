@@ -29,7 +29,6 @@
 #include <Tehreer/TRRenderer.h>
 #include <Tehreer/TRReplacement.h>
 #include <Tehreer/TRTypesetter.h>
-#include <Tehreer/TRTypesetter.h>
 
 extern "C" {
 #include <API/TRComposedLine.h>
@@ -1242,12 +1241,75 @@ void ComposedLineTests::testJustifiedLine() {
     assert(trailing != nullptr);
     assert(std::fabs(TRComposedLineGetWidth(trailing) - 4000.0f - Notdef) < 0.01f);
 
+    /*
+     * The extent is compared with the width without the trailing space, so one between that width
+     * and the whole width still stretches the line, and the trailing space is added on top.
+     */
+    const TRFloat between = natural + Notdef / 2.0f;
+    TRComposedLineRef narrow = TRTypesetterCreateJustifiedLine(typesetter, 0, 4, 1.0f, between);
+    assert(narrow != nullptr);
+    assert(std::fabs(TRComposedLineGetWidth(narrow) - (between + Notdef)) < 0.01f);
+    assert(TRComposedLineGetTrailingWhitespaceExtent(narrow) == Notdef);
+
     /* Without inner spaces, the line stays as it is. */
     TRComposedLineRef none = TRTypesetterCreateJustifiedLine(typesetter, 0, 1, 1.0f, 4000.0f);
     assert(none != nullptr);
     assert(TRComposedLineGetWidth(none) == A);
 
+    /* A factor above 1 stretches the line no more than 1 does, and one below 0 leaves it as it is. */
+    TRComposedLineRef over = TRTypesetterCreateJustifiedLine(typesetter, 0, 3, 2.0f, 4000.0f);
+    assert(over != nullptr);
+    assert(std::fabs(TRComposedLineGetWidth(over) - 4000.0f) < 0.01f);
+
+    TRComposedLineRef under = TRTypesetterCreateJustifiedLine(typesetter, 0, 3, -1.0f, 4000.0f);
+    assert(under != nullptr);
+    assert(std::fabs(TRComposedLineGetWidth(under) - natural) < 0.01f);
+
+    /* A NaN factor is kept, so the width is NaN as documented. */
+    TRComposedLineRef unknown = TRTypesetterCreateJustifiedLine(typesetter, 0, 3, NAN, 4000.0f);
+    assert(unknown != nullptr);
+    assert(std::isnan(TRComposedLineGetWidth(unknown)));
+
+    /* A factor of 0 or less leaves the line as it is, whatever the extent is. */
+    TRComposedLineRef endless = TRTypesetterCreateJustifiedLine(typesetter, 0, 3, 0.0f, INFINITY);
+    assert(endless != nullptr);
+    assert(std::fabs(TRComposedLineGetWidth(endless) - natural) < 0.01f);
+
+    TRComposedLineRef negative = TRTypesetterCreateJustifiedLine(typesetter, 0, 3, -1.0f,
+        -INFINITY);
+    assert(negative != nullptr);
+    assert(std::fabs(TRComposedLineGetWidth(negative) - natural) < 0.01f);
+
+    TRComposedLineRef undefined = TRTypesetterCreateJustifiedLine(typesetter, 0, 3, 0.0f, NAN);
+    assert(undefined != nullptr);
+    assert(std::fabs(TRComposedLineGetWidth(undefined) - natural) < 0.01f);
+
+    /* With a factor above 0, an infinite extent makes the width infinite as well. */
+    TRComposedLineRef infinite = TRTypesetterCreateJustifiedLine(typesetter, 0, 3, 0.5f, INFINITY);
+    assert(infinite != nullptr);
+    assert(TRComposedLineGetWidth(infinite) == INFINITY);
+
+    /* Without inner spaces, a NaN factor or a NaN extent leaves the line as it is. */
+    TRComposedLineRef unknownFactor = TRTypesetterCreateJustifiedLine(typesetter, 0, 1, NAN,
+        4000.0f);
+    assert(unknownFactor != nullptr);
+    assert(TRComposedLineGetWidth(unknownFactor) == A);
+
+    TRComposedLineRef unknownExtent = TRTypesetterCreateJustifiedLine(typesetter, 0, 1, 0.5f, NAN);
+    assert(unknownExtent != nullptr);
+    assert(TRComposedLineGetWidth(unknownExtent) == A);
+
+    TRComposedLineRelease(unknownExtent);
+    TRComposedLineRelease(unknownFactor);
+    TRComposedLineRelease(infinite);
+    TRComposedLineRelease(undefined);
+    TRComposedLineRelease(negative);
+    TRComposedLineRelease(endless);
+    TRComposedLineRelease(unknown);
+    TRComposedLineRelease(under);
+    TRComposedLineRelease(over);
     TRComposedLineRelease(none);
+    TRComposedLineRelease(narrow);
     TRComposedLineRelease(trailing);
     TRComposedLineRelease(half);
     TRComposedLineRelease(full);

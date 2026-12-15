@@ -67,7 +67,7 @@ No automated formatter is configured. Match the conventions below, derived from 
 
 | Kind | Convention | Example |
 |------|------------|---------|
-| Public functions, types, macros | `TR` + PascalCase | `TRTextCreate`, `TRStringEncodingUTF8` |
+| Public functions, types, macros | `TR` + PascalCase | `TRTypesetterCreate`, `TRStringEncodingUTF8` |
 | Opaque references | `TR` + Name + `Ref` | `TRTypefaceRef` |
 | Internal structs | `_Tag` + short name + `Ref` | `AttributeRegistry`, `AttributeRegistryRef` |
 | Structs behind a public object | `TR` + Name, used as `TRName *` to modify and `TRNameRef` otherwise; no internal alias | `TRComposedLine *`, `TRComposedLineRef` |
@@ -130,14 +130,14 @@ Full rules and examples: `.claude/skills/code-style/SKILL.md`.
 
 ```c
 /**
- * Creates a new immutable text object that is an exact copy of the source text.
+ * Creates an immutable typesetter that is an exact copy of the source.
  *
- * @param text
- *      Source text object to copy.
+ * @param typesetter
+ *      Source typesetter to copy.
  * @return
- *      New immutable copy, or `NULL` on failure.
+ *      New immutable copy that the caller owns, or `NULL` on failure.
  */
-TR_PUBLIC TRTextRef TRTextCreateCopy(...);
+TR_PUBLIC TRTypesetterRef TRTypesetterCreateCopy(...);
 ```
 
 ### Typedef and Enum Patterns
@@ -253,10 +253,10 @@ CMake build **one standalone executable per suite** (e.g. `AtomicTests`, `OnceTe
 - Keep changes minimal and focused on the task at hand
 - Update CMake file lists when files are added/removed/renamed
 - Base branch work on `main` or `develop` as the task targets; use a `[scope]` commit tag matching the area touched
-- Follow the Create Rule of Core Foundation for ownership (`Create`/`Copy` return an owned reference, `Get` does not), and take an index and a length instead of a `TRRange` in the public API, returning `NULL`, `TRFalse` or `TRInvalidIndex` for what is not valid (see `.claude/skills/code-style/SKILL.md`, sections 15 to 17)
+- Follow the Create Rule of Core Foundation for ownership (`Create`/`Copy` return an owned reference, `Get` does not), and take an index and a length instead of a `TRRange` parameter in the public API (a `TRRange` may be returned), returning `NULL`, `TRFalse` or `TRInvalidIndex` for what is not valid (see `.claude/skills/code-style/SKILL.md`, sections 15 to 17)
 
 ### Don't
-- Use `TRRange` in the public API, clamp a range that comes from outside, or leave it to `TRAssert`
+- Take a `TRRange` as a parameter in the public API, clamp a range that comes from outside, or leave it to `TRAssert`
 
 - Use `//` comments in C sources
 - Write early exits from a function (`return`, `goto`), nest blocks deeper than 3 levels, open a block with a bare `{`, declare uninitialized variables before initialized ones, declare variables far from where they are used, or place functions out of the static → internal → public order

@@ -25,19 +25,17 @@
 TRTypefaceRef AssetsLoadTypeface(const char *fileName)
 {
     TRTypefaceRef typeface = NULL;
+    TRFontFileRef fontFile;
     char path[1024];
 
     snprintf(path, sizeof(path), "%s/%s", DEMO_FONTS_DIR, fileName);
+    fontFile = TRFontFileCreateFromPath(path);
 
-    {
-        TRFontFileRef fontFile = TRFontFileCreateFromPath(path);
-
-        if (fontFile) {
-            typeface = TRTypefaceRetain(TRFontFileGetTypeface(fontFile, 0));
-            TRFontFileRelease(fontFile);
-        } else {
-            fprintf(stderr, "Could not load the font: %s\n", path);
-        }
+    if (fontFile) {
+        typeface = TRTypefaceRetain(TRFontFileGetTypeface(fontFile, 0));
+        TRFontFileRelease(fontFile);
+    } else {
+        fprintf(stderr, "Could not load the font: %s\n", path);
     }
 
     return typeface;

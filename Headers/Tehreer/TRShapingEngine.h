@@ -90,16 +90,6 @@ TR_PUBLIC TRTag TRShapingEngineGetLanguageTagForName(const char *languageName);
 TR_PUBLIC TRShapingEngineRef TRShapingEngineCreate(void);
 
 /**
- * Sets the typeface to shape with. The engine retains it.
- *
- * @param engine
- *      The shaping engine.
- * @param typeface
- *      The typeface, or `NULL` to clear it, which makes shaping fail.
- */
-TR_PUBLIC void TRShapingEngineSetTypeface(TRShapingEngineRef engine, TRTypefaceRef typeface);
-
-/**
  * Returns the typeface that the engine shapes with.
  *
  * @param engine
@@ -112,15 +102,14 @@ TR_PUBLIC void TRShapingEngineSetTypeface(TRShapingEngineRef engine, TRTypefaceR
 TR_PUBLIC TRTypefaceRef TRShapingEngineGetTypeface(TRShapingEngineRef engine);
 
 /**
- * Sets the size of the em square that the results are measured in. The default is 16. A size that
- * is not positive is taken as zero.
+ * Sets the typeface to shape with. The engine retains it.
  *
  * @param engine
  *      The shaping engine.
- * @param typeSize
- *      The size of the em square.
+ * @param typeface
+ *      The typeface, or `NULL` to clear it, which makes shaping fail.
  */
-TR_PUBLIC void TRShapingEngineSetTypeSize(TRShapingEngineRef engine, TRFloat typeSize);
+TR_PUBLIC void TRShapingEngineSetTypeface(TRShapingEngineRef engine, TRTypefaceRef typeface);
 
 /**
  * Returns the size of the em square that the results are measured in.
@@ -134,14 +123,15 @@ TR_PUBLIC void TRShapingEngineSetTypeSize(TRShapingEngineRef engine, TRFloat typ
 TR_PUBLIC TRFloat TRShapingEngineGetTypeSize(TRShapingEngineRef engine);
 
 /**
- * Sets the OpenType tag of the script of the text. The default is `DFLT`.
+ * Sets the size of the em square that the results are measured in. The default is 16. A size that
+ * is not positive is taken as zero.
  *
  * @param engine
  *      The shaping engine.
- * @param scriptTag
- *      The tag of the script.
+ * @param typeSize
+ *      The size of the em square.
  */
-TR_PUBLIC void TRShapingEngineSetScriptTag(TRShapingEngineRef engine, TRTag scriptTag);
+TR_PUBLIC void TRShapingEngineSetTypeSize(TRShapingEngineRef engine, TRFloat typeSize);
 
 /**
  * Returns the OpenType tag of the script of the text.
@@ -152,6 +142,26 @@ TR_PUBLIC void TRShapingEngineSetScriptTag(TRShapingEngineRef engine, TRTag scri
  *      The tag of the script, or `DFLT` for a new engine.
  */
 TR_PUBLIC TRTag TRShapingEngineGetScriptTag(TRShapingEngineRef engine);
+
+/**
+ * Sets the OpenType tag of the script of the text. The default is `DFLT`.
+ *
+ * @param engine
+ *      The shaping engine.
+ * @param scriptTag
+ *      The tag of the script.
+ */
+TR_PUBLIC void TRShapingEngineSetScriptTag(TRShapingEngineRef engine, TRTag scriptTag);
+
+/**
+ * Returns the OpenType tag of the language of the text.
+ *
+ * @param engine
+ *      The shaping engine.
+ * @return
+ *      The tag of the language, or `dflt` for a new engine.
+ */
+TR_PUBLIC TRTag TRShapingEngineGetLanguageTag(TRShapingEngineRef engine);
 
 /**
  * Sets the OpenType tag of the language of the text. The default is `dflt`.
@@ -165,14 +175,15 @@ TR_PUBLIC TRTag TRShapingEngineGetScriptTag(TRShapingEngineRef engine);
 TR_PUBLIC void TRShapingEngineSetLanguageTag(TRShapingEngineRef engine, TRTag languageTag);
 
 /**
- * Returns the OpenType tag of the language of the text.
+ * Returns the direction in which the text is written.
  *
  * @param engine
  *      The shaping engine.
  * @return
- *      The tag of the language, or `dflt` for a new engine.
+ *      The direction as it was last passed to `TRShapingEngineSetWritingDirection()`, or
+ *      `TRWritingDirectionLeftToRight` for a new engine.
  */
-TR_PUBLIC TRTag TRShapingEngineGetLanguageTag(TRShapingEngineRef engine);
+TR_PUBLIC TRWritingDirection TRShapingEngineGetWritingDirection(TRShapingEngineRef engine);
 
 /**
  * Sets the direction in which the text is written. The default is left to right. A value that is
@@ -187,15 +198,15 @@ TR_PUBLIC void TRShapingEngineSetWritingDirection(TRShapingEngineRef engine,
     TRWritingDirection writingDirection);
 
 /**
- * Returns the direction in which the text is written.
+ * Returns the order in which the text is shaped.
  *
  * @param engine
  *      The shaping engine.
  * @return
- *      The direction as it was last passed to `TRShapingEngineSetWritingDirection()`, or
- *      `TRWritingDirectionLeftToRight` for a new engine.
+ *      The order as it was last passed to `TRShapingEngineSetShapingOrder()`, or
+ *      `TRShapingOrderForward` for a new engine.
  */
-TR_PUBLIC TRWritingDirection TRShapingEngineGetWritingDirection(TRShapingEngineRef engine);
+TR_PUBLIC TRShapingOrder TRShapingEngineGetShapingOrder(TRShapingEngineRef engine);
 
 /**
  * Sets the order in which the text is shaped. Backward order means that the code units run against
@@ -209,34 +220,6 @@ TR_PUBLIC TRWritingDirection TRShapingEngineGetWritingDirection(TRShapingEngineR
  */
 TR_PUBLIC void TRShapingEngineSetShapingOrder(TRShapingEngineRef engine,
     TRShapingOrder shapingOrder);
-
-/**
- * Returns the order in which the text is shaped.
- *
- * @param engine
- *      The shaping engine.
- * @return
- *      The order as it was last passed to `TRShapingEngineSetShapingOrder()`, or
- *      `TRShapingOrderForward` for a new engine.
- */
-TR_PUBLIC TRShapingOrder TRShapingEngineGetShapingOrder(TRShapingEngineRef engine);
-
-/**
- * Sets the OpenType features to apply on the whole text. The features are copied, and they replace
- * the ones that were set before.
- *
- * @param engine
- *      The shaping engine.
- * @param features
- *      The features. `NULL`, or a count of zero, removes them all.
- * @param count
- *      Number of features.
- * @return
- *      `TRTrue` if the features were set. `TRFalse` if they could not be stored, in which case the
- *      previous ones are kept.
- */
-TR_PUBLIC TRBoolean TRShapingEngineSetOpenTypeFeatures(TRShapingEngineRef engine,
-    const TROpenTypeFeature *features, TRUInteger count);
 
 /**
  * Returns the OpenType features that are applied on the whole text. Their number is given by
@@ -259,6 +242,23 @@ TR_PUBLIC const TROpenTypeFeature *TRShapingEngineGetOpenTypeFeaturesPtr(TRShapi
  *      The number of features, or zero for a new engine.
  */
 TR_PUBLIC TRUInteger TRShapingEngineGetOpenTypeFeatureCount(TRShapingEngineRef engine);
+
+/**
+ * Sets the OpenType features to apply on the whole text. The features are copied, and they replace
+ * the ones that were set before.
+ *
+ * @param engine
+ *      The shaping engine.
+ * @param features
+ *      The features. `NULL`, or a count of zero, removes them all.
+ * @param count
+ *      Number of features.
+ * @return
+ *      `TRTrue` if the features were set. `TRFalse` if they could not be stored, in which case the
+ *      previous ones are kept.
+ */
+TR_PUBLIC TRBoolean TRShapingEngineSetOpenTypeFeatures(TRShapingEngineRef engine,
+    const TROpenTypeFeature *features, TRUInteger count);
 
 /**
  * Shapes a run of text into glyphs, with the typeface, size, script, language, direction, order and

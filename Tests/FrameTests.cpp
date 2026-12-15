@@ -27,7 +27,6 @@
 #include <Tehreer/TRComposedLine.h>
 #include <Tehreer/TRFrameResolver.h>
 #include <Tehreer/TRTypesetter.h>
-#include <Tehreer/TRTypesetter.h>
 
 #include "TestText.h"
 #include "TestTypeface.h"
@@ -67,6 +66,8 @@ void FrameTests::run() {
     testParagraphSpacing();
     testLineHeights();
     testJustification();
+    testJustificationWithNaNLevel();
+    testJustificationWithTailIndent();
     testRightToLeft();
     testIndexOfLine();
     testClusterStartAtPosition();
@@ -154,8 +155,8 @@ void FrameTests::testSingleLine() {
     TRComposedFrameRef frame = f.frame();
 
     assert(TRComposedFrameGetLineCount(frame) == 1);
-    TRRange range = { TRComposedFrameGetStartIndex(frame), TRComposedFrameGetEndIndex(frame) - TRComposedFrameGetStartIndex(frame) };
-    assert(range.index == 0 && range.length == 3);
+    assert(TRComposedFrameGetStartIndex(frame) == 0);
+    assert(TRComposedFrameGetEndIndex(frame) == 3);
 
     TRComposedLineRef line = TRComposedFrameGetLine(frame, 0);
     assert(TRComposedLineGetOrigin(line).x == 0.0f);
@@ -196,10 +197,10 @@ void FrameTests::testWrapping() {
     TRComposedFrameRef frame = f.frame();
     assert(TRComposedFrameGetLineCount(frame) == 2);
 
-    TRRange first = { TRComposedLineGetStartIndex(TRComposedFrameGetLine(frame, 0)), TRComposedLineGetEndIndex(TRComposedFrameGetLine(frame, 0)) - TRComposedLineGetStartIndex(TRComposedFrameGetLine(frame, 0)) };
-    TRRange second = { TRComposedLineGetStartIndex(TRComposedFrameGetLine(frame, 1)), TRComposedLineGetEndIndex(TRComposedFrameGetLine(frame, 1)) - TRComposedLineGetStartIndex(TRComposedFrameGetLine(frame, 1)) };
-    assert(first.index == 0 && first.length == 4);
-    assert(second.index == 4 && second.length == 3);
+    TRComposedLineRef first = TRComposedFrameGetLine(frame, 0);
+    TRComposedLineRef second = TRComposedFrameGetLine(frame, 1);
+    assert(TRComposedLineGetStartIndex(first) == 0 && TRComposedLineGetEndIndex(first) == 4);
+    assert(TRComposedLineGetStartIndex(second) == 4 && TRComposedLineGetEndIndex(second) == 7);
 
     assert(TRComposedLineGetOrigin(TRComposedFrameGetLine(frame, 1)).y == Height + Ascent);
     assert(TRComposedFrameGetHeight(frame) == 2.0f * Height);
@@ -214,8 +215,8 @@ void FrameTests::testFrameRange() {
 
     TRComposedFrameRef frame = f.frame(4, 7);
     assert(TRComposedFrameGetLineCount(frame) == 1);
-    TRRange range = { TRComposedFrameGetStartIndex(frame), TRComposedFrameGetEndIndex(frame) - TRComposedFrameGetStartIndex(frame) };
-    assert(range.index == 4 && range.length == 3);
+    assert(TRComposedFrameGetStartIndex(frame) == 4);
+    assert(TRComposedFrameGetEndIndex(frame) == 7);
     TRComposedFrameRelease(frame);
 }
 
@@ -226,8 +227,8 @@ void FrameTests::testHeightLimit() {
     /* The second line would end at 4800. */
     TRComposedFrameRef frame = f.frame();
     assert(TRComposedFrameGetLineCount(frame) == 1);
-    TRRange range = { TRComposedFrameGetStartIndex(frame), TRComposedFrameGetEndIndex(frame) - TRComposedFrameGetStartIndex(frame) };
-    assert(range.index == 0 && range.length == 4);
+    assert(TRComposedFrameGetStartIndex(frame) == 0);
+    assert(TRComposedFrameGetEndIndex(frame) == 4);
     TRComposedFrameRelease(frame);
 
     /* There is a line even if the frame is smaller than it. */
@@ -248,8 +249,8 @@ void FrameTests::testMaxLines() {
     TRFrameResolverSetMaxLines(f.resolver, 2);
     frame = f.frame();
     assert(TRComposedFrameGetLineCount(frame) == 2);
-    TRRange range = { TRComposedFrameGetStartIndex(frame), TRComposedFrameGetEndIndex(frame) - TRComposedFrameGetStartIndex(frame) };
-    assert(range.index == 0 && range.length == 8);
+    assert(TRComposedFrameGetStartIndex(frame) == 0);
+    assert(TRComposedFrameGetEndIndex(frame) == 8);
     TRComposedFrameRelease(frame);
 }
 
@@ -511,6 +512,98 @@ void FrameTests::testJustification() {
     first = TRComposedFrameGetLine(frame, 0);
     assert(isNear(TRComposedLineGetWidth(first) - TRComposedLineGetTrailingWhitespaceExtent(first), 2.0f * (A + B) + Notdef));
     TRComposedFrameRelease(frame);
+}
+
+void FrameTests::testJustificationWithNaNLevel() {
+    /*
+     * The first line is "ab ab ", with an inner space. The long word is broken by characters, so
+     * the second line is "abcab", which has no space, and the third one is "cabc ", which has only
+     * a trailing space.
+     */
+    Fixture f(u"ab ab abcabcabc ab");
+    TRFrameResolverSetFrameSize(f.resolver, makeSize(6000.0f, 100000.0f));
+    TRFrameResolverSetTextAlignment(f.resolver, TRTextAlignmentLeft);
+    TRFrameResolverSetJustificationEnabled(f.resolver, TRTrue);
+    TRFrameResolverSetJustificationLevel(f.resolver, NAN);
+
+    TRComposedFrameRef frame = f.frame();
+    assert(TRComposedFrameGetLineCount(frame) == 4);
+
+    /* The line with an inner space gets a NaN width, and a NaN x of the origin with it. */
+    TRComposedLineRef spaced = TRComposedFrameGetLine(frame, 0);
+    assert(TRComposedLineGetEndIndex(spaced) == 6);
+    assert(std::isnan(TRComposedLineGetWidth(spaced)));
+    assert(std::isnan(TRComposedLineGetOrigin(spaced).x));
+    assert(isNear(TRComposedLineGetOrigin(spaced).y, Ascent));
+
+    /* The lines without inner spaces keep their width and their origin. */
+    TRComposedLineRef unspaced = TRComposedFrameGetLine(frame, 1);
+    assert(TRComposedLineGetEndIndex(unspaced) == 11);
+    assert(isNear(TRComposedLineGetWidth(unspaced), 2.0f * (A + B) + C));
+    assert(isNear(TRComposedLineGetOrigin(unspaced).x, 0.0f));
+
+    TRComposedLineRef trailing = TRComposedFrameGetLine(frame, 2);
+    assert(TRComposedLineGetEndIndex(trailing) == 16);
+    assert(isNear(TRComposedLineGetWidth(trailing), A + B + 2.0f * C + Notdef));
+    assert(isNear(TRComposedLineGetOrigin(trailing).x, 0.0f));
+
+    /* The last line of the paragraph is not justified. */
+    assert(isNear(TRComposedLineGetWidth(TRComposedFrameGetLine(frame, 3)), A + B));
+
+    TRComposedFrameRelease(frame);
+}
+
+/*
+ * Justifies the first line of the text in a frame of the width, with the indents and the alignment,
+ * and checks that the text of the line spans from the left edge to the given extent.
+ */
+static void checkJustifiedSpan(const u16string &string, TRFloat frameWidth, TRFloat headIndent,
+    TRFloat tailIndent, TRTextAlignment alignment, TRFloat textLeft, TRFloat textExtent) {
+    Fixture f(string);
+    setParagraph(f.text, TRAttributeFirstLineHeadIndent, headIndent);
+    setParagraph(f.text, TRAttributeHeadIndent, headIndent);
+    setParagraph(f.text, TRAttributeTailIndent, tailIndent);
+    useText(f);
+    TRFrameResolverSetFrameSize(f.resolver, makeSize(frameWidth, 100000.0f));
+    TRFrameResolverSetTextAlignment(f.resolver, alignment);
+    TRFrameResolverSetJustificationEnabled(f.resolver, TRTrue);
+
+    TRComposedFrameRef frame = f.frame();
+    assert(TRComposedFrameGetLineCount(frame) == 2);
+
+    /* The trailing whitespace is on the right of an LTR line, and on the left of an RTL one. */
+    TRComposedLineRef first = TRComposedFrameGetLine(frame, 0);
+    TRFloat trailing = TRComposedLineGetTrailingWhitespaceExtent(first);
+    TRFloat left = TRComposedLineGetOrigin(first).x;
+    if ((TRComposedLineGetParagraphLevel(first) & 1) == 1) {
+        left += trailing;
+    }
+    assert(trailing > 0.0f);
+    assert(isNear(left, textLeft));
+    assert(isNear(TRComposedLineGetWidth(first) - trailing, textExtent));
+
+    TRComposedFrameRelease(frame);
+}
+
+void FrameTests::testJustificationWithTailIndent() {
+    const u16string ltr = u"ab ab ab";
+    const u16string rtl = u"\u05E9\u05E9 \u05E9\u05E9 \u05E9\u05E9";
+
+    /* A negative tail indent is a margin at the trailing edge: the right in LTR, the left in RTL. */
+    checkJustifiedSpan(ltr, 6200.0f, 0.0f, -200.0f, TRTextAlignmentLeading, 0.0f, 6000.0f);
+    checkJustifiedSpan(rtl, 6200.0f, 0.0f, -200.0f, TRTextAlignmentLeading, 200.0f, 6000.0f);
+
+    /* A positive tail indent is the distance of the trailing edge from the leading one. */
+    checkJustifiedSpan(ltr, 6500.0f, 0.0f, 6000.0f, TRTextAlignmentLeading, 0.0f, 6000.0f);
+    checkJustifiedSpan(rtl, 6500.0f, 0.0f, 6000.0f, TRTextAlignmentLeading, 500.0f, 6000.0f);
+
+    /* Both margins are kept, whatever the alignment. */
+    checkJustifiedSpan(ltr, 6300.0f, 100.0f, -200.0f, TRTextAlignmentLeading, 100.0f, 6000.0f);
+    checkJustifiedSpan(rtl, 6300.0f, 100.0f, -200.0f, TRTextAlignmentLeading, 200.0f, 6000.0f);
+    checkJustifiedSpan(ltr, 6300.0f, 100.0f, -200.0f, TRTextAlignmentTrailing, 100.0f, 6000.0f);
+    checkJustifiedSpan(rtl, 6300.0f, 100.0f, -200.0f, TRTextAlignmentCenter, 200.0f, 6000.0f);
+    checkJustifiedSpan(ltr, 6500.0f, 0.0f, 6000.0f, TRTextAlignmentRight, 0.0f, 6000.0f);
+    checkJustifiedSpan(rtl, 6500.0f, 0.0f, 6000.0f, TRTextAlignmentLeft, 500.0f, 6000.0f);
 }
 
 void FrameTests::testRightToLeft() {

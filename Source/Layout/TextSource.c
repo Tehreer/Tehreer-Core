@@ -136,8 +136,8 @@ TR_INTERNAL TRBoolean TextSourceInitialize(TextSource *source, const void *strin
     TRUInteger length, TRStringEncoding encoding, const TRAttribute *defaultAttributes,
     TRUInteger defaultAttributeCount, TRBoolean isMutable)
 {
-    ShapeDefaultsRef defaults = ShapeDefaultsCreate(defaultAttributes, defaultAttributeCount);
     TRBoolean isInitialized = TRFalse;
+    ShapeDefaultsRef defaults = ShapeDefaultsCreate(defaultAttributes, defaultAttributeCount);
 
     if (defaults) {
         SBTextConfigRef config = CreateConfig(defaults);
@@ -409,18 +409,25 @@ TR_INTERNAL TRFloat TextSourceMeasureRange(TextSourceRef source, TRUInteger star
     TRUInteger end)
 {
     TRFloat extent = 0.0f;
-    RunCursor cursor;
 
-    /* The range MUST be within shaped paragraphs. */
-    if (start < end && TextSourceFindRun(source, start, &cursor)) {
-        do {
+    if (start < end) {
+        RunCursor cursor;
+        TRBoolean hasRun;
+
+        hasRun = TextSourceFindRun(source, start, &cursor);
+
+        /* The range MUST be within shaped paragraphs. */
+        TRAssert(hasRun);
+
+        while (hasRun) {
             TRUInteger base = cursor.paragraph.start;
             TRUInteger segmentEnd = NumberMin(end, cursor.end);
 
             extent += TextRunGetDistance(cursor.textRun, start - base, segmentEnd - base);
 
             start = segmentEnd;
-        } while (start < end && TextSourceMoveToNextRun(source, &cursor));
+            hasRun = (start < end && TextSourceMoveToNextRun(source, &cursor));
+        }
     }
 
     return extent;
@@ -583,9 +590,9 @@ TR_INTERNAL TRBoolean TextSourceAddVisualRuns(TextSourceRef source, TRUInteger s
 TR_INTERNAL TRUInteger TextSourceGetPaint(TextSourceRef source, TRUInteger index,
     GlyphRunPaint *paint)
 {
+    TRUInteger length = 0;
     TRUInteger textLength = SBTextGetCodeUnitCount(source->_sbText);
     SBAttributeListRef sbAttributes = SBAttributeListCreate();
-    TRUInteger length = 0;
 
     paint->flags = 0;
     paint->foregroundColor = 0;

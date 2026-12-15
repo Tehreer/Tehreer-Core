@@ -26,6 +26,7 @@
 #include <API/TRTypesetter.h>
 #include <Layout/LineResolver.h>
 #include <Layout/TextRun.h>
+#include <Layout/TextSource.h>
 
 #include "TokenResolver.h"
 
@@ -96,7 +97,7 @@ static TRUInteger EncodeEllipsis(TRStringEncoding encoding, TokenBuffer *buffer)
     return length;
 }
 
-TR_INTERNAL TRComposedLine *TokenResolverCreateTokenLine(TRTypesetterRef typesetter,
+TR_INTERNAL TRComposedLine *TokenResolverCreateTokenLine(TextSourceRef source,
     TRUInteger start, TRUInteger end, TRTruncationPlace truncationPlace, const void *tokenString,
     TRUInteger tokenLength, TRStringEncoding tokenEncoding)
 {
@@ -121,7 +122,7 @@ TR_INTERNAL TRComposedLine *TokenResolverCreateTokenLine(TRTypesetterRef typeset
         break;
     }
 
-    if (TextSourceFindRun(&typesetter->source, truncationIndex, &suitableRun)) {
+    if (TextSourceFindRun(source, truncationIndex, &suitableRun)) {
         TRTypefaceRef typeface = suitableRun.textRun->typeface;
         TRTypesetterRef tokenTypesetter;
         TRAttribute attributes[2];
@@ -129,7 +130,7 @@ TR_INTERNAL TRComposedLine *TokenResolverCreateTokenLine(TRTypesetterRef typeset
 
         if (!tokenString || tokenLength == 0) {
             /* The ellipsis character is used if the typeface has it, and three dots if not. */
-            tokenEncoding = TRTypesetterGetEncoding(typesetter);
+            tokenEncoding = TextSourceGetEncoding(source);
             tokenString = &defaultToken;
 
             if (TRTypefaceGetGlyphID(typeface, EllipsisCodePoint) == 0) {

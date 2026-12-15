@@ -169,6 +169,14 @@ void TypesetterBoundaryTests::testRanges() {
     range = TRTypesetterGetBoundaryRange(text, 0, 3);
     assert(range.index == TRInvalidIndex && range.length == 0);
 
+    /* A text that is being edited has no range, not even at its end. */
+    TRTypesetterBeginEditing(text);
+    range = TRTypesetterGetBoundaryRange(text, 0, TRBoundaryTypeWord);
+    assert(range.index == TRInvalidIndex && range.length == 0);
+    range = TRTypesetterGetBoundaryRange(text, 16, TRBoundaryTypeWord);
+    assert(range.index == TRInvalidIndex && range.length == 0);
+    TRTypesetterEndEditing(text);
+
     TRTypesetterRelease(text);
 }
 
@@ -246,7 +254,7 @@ void TypesetterBoundaryTests::testEncodingsAgree() {
 }
 
 void TypesetterBoundaryTests::testConcurrentSearches() {
-    /* The first searches of an immutable text race to publish its analysis. */
+    /* Many threads search an immutable text at once, on the analysis made with its paragraphs. */
     for (size_t round = 0; round < Iterations; round++) {
         TRTypesetterRef text = TRTypesetterCreate(u"Hello, world", 12, TRStringEncodingUTF16, nullptr, 0);
         vector<thread> threads;

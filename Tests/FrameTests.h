@@ -40,6 +40,8 @@ private:
     void testParagraphSpacing();
     void testLineHeights();
     void testJustification();
+    void testJustificationWithNaNLevel();
+    void testJustificationWithTailIndent();
     void testRightToLeft();
     void testIndexOfLine();
     void testClusterStartAtPosition();

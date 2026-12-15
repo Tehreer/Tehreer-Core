@@ -26,7 +26,6 @@
 #include <Tehreer/TRString.h>
 #include <Tehreer/TRShapingEngine.h>
 #include <Tehreer/TRTypesetter.h>
-#include <Tehreer/TRTypesetter.h>
 
 extern "C" {
 #include <API/TRTypesetter.h>

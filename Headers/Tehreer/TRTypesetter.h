@@ -67,7 +67,7 @@ enum {
 /**
  * A type to represent the kind of a boundary.
  */
-typedef TRUInt8 TRBoundaryType;
+typedef TRUInt32 TRBoundaryType;
 
 /**
  * Constants that specify the direction of searching for a boundary.
@@ -79,7 +79,7 @@ enum {
 /**
  * A type to represent the direction of searching for a boundary.
  */
-typedef TRUInt8 TRBoundaryDirection;
+typedef TRUInt32 TRBoundaryDirection;
 
 /**
  * A typesetter holds a text with attributes on its ranges, shapes it, and creates lines from it. It
@@ -267,7 +267,7 @@ TR_PUBLIC TRAttributeListRef TRTypesetterCopyAttributes(TRTypesetterRef typesett
  * suggested and no copy can be created until then. The attributes can be set and removed in the
  * batch, and the paragraphs that they change are shaped once at the end of it, so a text with many
  * attributes is built in a batch, not by one change after another, each of which shapes the
- * paragraph again.
+ * paragraph again. Batches do not nest.
  *
  * @param typesetter
  *      Mutable typesetter.
@@ -424,7 +424,7 @@ TR_PUBLIC TRBoolean TRTypesetterSetAttribute(TRMutableTypesetterRef typesetter, 
  * @param attributeType
  *      Type of the attribute to remove.
  * @return
- *      `TRTrue` if the attribute was removed, `TRFalse` if the range is not within the text, the
+ *      `TRTrue` if the attribute was removed, `TRFalse` if the range is not within the text or the
  *      type is unknown.
  */
 TR_PUBLIC TRBoolean TRTypesetterRemoveAttribute(TRMutableTypesetterRef typesetter, TRUInteger index,
@@ -571,11 +571,11 @@ TR_PUBLIC TRComposedLineRef TRTypesetterCreateTruncatedLine(TRTypesetterRef type
  *      The number of code units of the line, which MUST NOT be zero. The range of the line has to
  *      be within the text.
  * @param justificationFactor
- *      How much of the extra space is used: 1 or more stretches the line fully, anything less does
- *      it partially, and 0 or less leaves it as it is.
+ *      How much of the extra space is used: 1 or more stretches the line fully, a value between
+ *      0 and 1 does it partially, and 0 or less leaves it as it is.
  * @param justificationExtent
  *      The extent to stretch the line to. If it is less than the width of the line, the spaces are
- *      squeezed. If it or the factor is NaN, the line is created, but its width is NaN.
+ *      squeezed.
  * @return
  *      New line, or `NULL` on failure.
  */

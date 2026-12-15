@@ -151,14 +151,14 @@ When a function requires something of its input (a frame has at least one line, 
 
 Use the memory management rules of Core Foundation for the whole library, internal functions included.
 
-- A function that has `Create` or `Copy` in its name returns a reference that the caller owns and has to release. `Create` returns a reference that the caller owns, including one that a cache keeps as well: `TRRendererCreateGlyphImage`. `Copy` is for a copy of existing data: `TRTextCopyAttributes`.
+- A function that has `Create` or `Copy` in its name returns a reference that the caller owns and has to release. `Create` returns a reference that the caller owns, including one that a cache keeps as well: `TRRendererCreateGlyphImage`. `Copy` is for a copy of existing data: `TRTypesetterCopyAttributes`.
 - A function that has `Get` in its name returns a reference that the caller does not own, and that stays valid as long as the owner is alive: `TRComposedFrameGetLine`, `TRFontFileGetTypeface`, `TRGlyphCacheGetDefault`. Never retain inside a `Get` function.
 - A setter retains the object that it is given and releases the one that it replaces.
 - Name a static helper by the same rule (`CreateGlyphImage`, `CopyCachedImage`), not `Render...` or `Find...`, if it returns a reference that is owned.
 
 ## 16. Public API contracts
 
-- Never use `TRRange` in the public interface. Take the `index` and the `length` as two parameters, as `TRText` does, and return a range as its start and its end. `TRRange` exists only inside of the library.
+- A public function may return a `TRRange` (`TRTypesetterGetBoundaryRange`), but never takes one as a parameter: it takes the `index` and the `length` as two parameters, as `TRTypesetter` does. A range that cannot be found starts at `TRInvalidIndex` and is empty.
 - Do not clamp what comes from outside, and do not leave it to an assertion. A function that is given an index that is not valid, or a range that is not within what it is for, does nothing and tells it: `NULL` for an object, `TRFalse` for a boolean or an out parameter that was not set, `TRInvalidIndex` for an index. Use the macros `IndexIsValid` and `RangeIsValid` of `API/TRBase.h`, which never add the index and the length, so they cannot overflow. An assertion is for an invariant that the library itself keeps.
 - A value that has no sentinel is returned through an out parameter, with a `TRBoolean` result that says if it was set.
 - An enumeration function passes a `TRBoolean *stop` to each callback, which is `TRFalse` when the callback is called, and that the callback sets to `TRTrue` to end the enumeration after it returns.

@@ -26,8 +26,8 @@ TR_EXTERN_C_BEGIN
 
 /**
  * Returns the SheenBidi text that holds the code units and the attributes of a typesetter, for the
- * queries that its interface does not have, such as the iterators of SheenBidi over the
- * paragraphs, the runs and the attributes.
+ * queries that its interface does not have, such as `SBTextGetParagraphInfo()`,
+ * `SBTextGetRunInfo()` and `SBTextEnumerateVisualRuns()` of SheenBidi.
  *
  * This header is not included by `Tehreer/Tehreer.h`, so that the rest of the interface does not
  * depend on SheenBidi. Including it needs the headers of SheenBidi, and its text interface is

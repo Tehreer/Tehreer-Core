@@ -34,7 +34,6 @@
 #include <Tehreer/TRReplacement.h>
 #include <Tehreer/TRTypesetter.h>
 #include <Tehreer/TRTypeface.h>
-#include <Tehreer/TRTypesetter.h>
 
 extern "C" {
 #include <API/TRRenderer.h>
