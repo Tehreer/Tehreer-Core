@@ -45,9 +45,17 @@ jobs:
             echo "CXX=clang++" >> $GITHUB_ENV
           fi
 
+      - name: Setup ccache
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: ${{ matrix.compiler }}
+          max-size: 1G
+
       - name: Build in Release Mode
         run: |
           cmake -S . -B build-release \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DTR_CONFIG_UNITY=ON \
             -DFT_REQUIRE_PNG=ON \
             -DCMAKE_BUILD_TYPE=Release
@@ -56,6 +64,8 @@ jobs:
       - name: Build in Debug mode
         run: |
           cmake -S. -B build-debug \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DTR_CONFIG_UNITY=OFF \
             -DFT_REQUIRE_PNG=ON \
             -DENABLE_ASAN=ON \

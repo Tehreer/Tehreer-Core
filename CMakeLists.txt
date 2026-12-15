@@ -90,6 +90,9 @@ endif()
 set(SKIP_INSTALL_ALL ON CACHE BOOL "Skip installing bundled dependencies" FORCE)
 set(FT_DISABLE_BROTLI ON CACHE BOOL "Disable support of compressed WOFF2 fonts" FORCE)
 set(HB_HAVE_CORETEXT OFF CACHE BOOL "Disable the CoreText shaper backend" FORCE)
+foreach(HB_LIBRARY SUBSET RASTER VECTOR GPU)
+  set(HB_BUILD_${HB_LIBRARY} OFF CACHE BOOL "Tehreer uses only the shaping library of HarfBuzz" FORCE)
+endforeach()
 
 FetchContent_Declare(
   freetype

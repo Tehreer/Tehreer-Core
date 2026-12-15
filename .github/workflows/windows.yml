@@ -25,9 +25,14 @@ jobs:
       matrix:
         include:
           - platform: x64
+            arch: x64
             triplet: x64-windows-static-md
           - platform: Win32
+            arch: x86
             triplet: x86-windows-static-md
+
+    env:
+      VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg-cache
 
     steps:
       - name: Checkout
@@ -35,30 +40,60 @@ jobs:
         with:
           fetch-depth: 1
 
+      - name: Cache vcpkg Packages
+        uses: actions/cache@v4
+        with:
+          path: vcpkg-cache
+          key: vcpkg-${{ matrix.triplet }}-libpng
+
       - name: Install libpng
-        run: vcpkg install libpng:${{ matrix.triplet }}
+        run: |
+          New-Item -ItemType Directory -Force -Path vcpkg-cache | Out-Null
+          vcpkg install libpng:${{ matrix.triplet }}
+
+      - name: Setup MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: ${{ matrix.arch }}
+
+      - name: Setup sccache
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          variant: sccache
+          key: ${{ matrix.platform }}
+          max-size: 1G
 
       - name: Build in Release Mode
         run: |
           cmake -S . -B Release `
-            -A ${{ matrix.platform }} `
+            -G Ninja `
+            -DCMAKE_C_COMPILER_LAUNCHER=sccache `
+            -DCMAKE_CXX_COMPILER_LAUNCHER=sccache `
+            -DCMAKE_POLICY_DEFAULT_CMP0141=NEW `
+            -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded `
+            -DCMAKE_BUILD_TYPE=Release `
             -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" `
             -DVCPKG_TARGET_TRIPLET=${{ matrix.triplet }} `
             -DFT_REQUIRE_PNG=ON `
             -DTR_CONFIG_UNITY=ON
-          cmake --build Release --config Release --parallel
+          cmake --build Release --parallel
 
       - name: Build in Debug Mode
         run: |
           cmake -S. -B Debug `
-            -A ${{ matrix.platform }} `
+            -G Ninja `
+            -DCMAKE_C_COMPILER_LAUNCHER=sccache `
+            -DCMAKE_CXX_COMPILER_LAUNCHER=sccache `
+            -DCMAKE_POLICY_DEFAULT_CMP0141=NEW `
+            -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded `
+            -DCMAKE_BUILD_TYPE=Debug `
             -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" `
             -DVCPKG_TARGET_TRIPLET=${{ matrix.triplet }} `
             -DFT_REQUIRE_PNG=ON `
             -DTR_CONFIG_UNITY=OFF `
             -DENABLE_ASAN=ON `
             -DENABLE_UBSAN=ON
-          cmake --build Debug --config Debug --parallel
+          cmake --build Debug --parallel
 
       - name: Run Tests (Debug)
-        run: ctest --test-dir Debug --build-config Debug --output-on-failure
+        run: ctest --test-dir Debug --output-on-failure
