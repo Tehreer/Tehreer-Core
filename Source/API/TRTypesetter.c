@@ -474,6 +474,19 @@ TRRange TRTypesetterGetBoundaryRange(TRTypesetterRef typesetter, TRUInteger inde
     return range;
 }
 
+/* ---------- Comparison ---------- */
+
+TRBoolean TRTypesetterIsEqual(TRTypesetterRef first, TRTypesetterRef second)
+{
+    TRBoolean isEqual = (first == second);
+
+    if (!isEqual && first && second) {
+        isEqual = TextSourceIsEqual(&first->source, &second->source);
+    }
+
+    return isEqual;
+}
+
 TRTypesetterRef TRTypesetterRetain(TRTypesetterRef typesetter)
 {
     return ObjectRetain((ObjectRef)typesetter);

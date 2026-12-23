@@ -627,6 +627,36 @@ TR_PUBLIC TRRange TRTypesetterGetBoundaryRange(TRTypesetterRef typesetter, TRUIn
     TRBoundaryType type);
 
 /**
+ * Returns whether two typesetters are the same object or have equal content.
+ *
+ * Typesetters have equal content if they have the same encoding, the same code units, the same
+ * attributes at every code unit and equal default attributes. The code units are compared as they
+ * are stored, without any Unicode normalization.
+ *
+ * Typefaces, replacements and user data are compared by pointer, so a font that is loaded twice
+ * gives typefaces that are not equal. Font features are compared by their settings, and the other
+ * values with `==`, so a NaN value is not equal to another one. An attribute that is set on a text
+ * is not equal to no attribute, even if it has the value that is used without it. The default
+ * attributes are compared by the values that the text is shaped with, so only the ones that are
+ * looked at count (see `TRTypesetterCreate()`), and giving a default the value that is used
+ * without it changes nothing. Font features are the exception: a default with no settings is not
+ * equal to no default.
+ *
+ * Whether a typesetter is mutable or in an editing batch does not matter. Comparing takes time in
+ * proportion to the length of the text and the number of its attribute runs. It can be called from
+ * multiple threads as long as no thread is changing either typesetter.
+ *
+ * @param first
+ *      The first typesetter, or `NULL`.
+ * @param second
+ *      The second typesetter, or `NULL`.
+ * @return
+ *      `TRTrue` if both are the same pointer, which includes two `NULL` pointers, or have equal
+ *      content, `TRFalse` otherwise.
+ */
+TR_PUBLIC TRBoolean TRTypesetterIsEqual(TRTypesetterRef first, TRTypesetterRef second);
+
+/**
  * Increments the reference count of a typesetter.
  *
  * @param typesetter

@@ -98,6 +98,13 @@ TR_INTERNAL TRBoolean TextSourceInitializeCopy(TextSource *source, TextSourceRef
 TR_INTERNAL void TextSourceFinalize(TextSource *source);
 
 /*
+ * Returns whether two sources have equal defaults of the shaping, and texts with the same code
+ * units and attributes in the same encoding. It does not matter whether either of them is mutable
+ * or in an editing batch.
+ */
+TR_INTERNAL TRBoolean TextSourceIsEqual(TextSourceRef first, TextSourceRef second);
+
+/*
  * Returns the text of SheenBidi, which is the one that `TRTypesetterGetSheenBidiText()` hands out.
  * It is not retained for the caller, and stays valid as long as the source is alive.
  */

@@ -186,6 +186,13 @@ TR_INTERNAL void TextSourceFinalize(TextSource *source)
     ShapeDefaultsRelease(source->_defaults);
 }
 
+TR_INTERNAL TRBoolean TextSourceIsEqual(TextSourceRef first, TextSourceRef second)
+{
+    /* The defaults are the context of the provider, which SheenBidi does not compare. */
+    return (ShapeDefaultsIsEqual(first->_defaults, second->_defaults)
+            && SBTextIsEqual(first->_sbText, second->_sbText));
+}
+
 TR_INTERNAL SBTextRef TextSourceGetSheenBidiText(TextSourceRef source)
 {
     return source->_sbText;

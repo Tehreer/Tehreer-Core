@@ -57,6 +57,12 @@ typedef struct _ShapeDefaults {
  */
 TR_INTERNAL ShapeDefaultsRef ShapeDefaultsCreate(const TRAttribute *attributes, TRUInteger count);
 
+/*
+ * Returns whether two defaults are the same object or fill in the same style. The typefaces and
+ * the replacements are compared by pointer, and the font features by their settings.
+ */
+TR_INTERNAL TRBoolean ShapeDefaultsIsEqual(ShapeDefaultsRef first, ShapeDefaultsRef second);
+
 TR_INTERNAL ShapeDefaultsRef ShapeDefaultsRetain(ShapeDefaultsRef defaults);
 TR_INTERNAL void ShapeDefaultsRelease(ShapeDefaultsRef defaults);
 

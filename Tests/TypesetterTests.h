@@ -52,6 +52,12 @@ private:
     void testEditingBatch();
     void testLaterParagraphsMatchTheFirst();
     void testHelpersCrossParagraphs();
+    void testEqualContent();
+    void testUnequalText();
+    void testUnequalAttributes();
+    void testAttributeRanges();
+    void testEqualityOfDefaults();
+    void testEqualityAcrossEdits();
 };
 
 }

@@ -17,7 +17,9 @@
 #include <cassert>
 #include <cmath>
 #include <cstddef>
+#include <limits>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <Tehreer/TRAttribute.h>
@@ -70,6 +72,12 @@ void TypesetterTests::run() {
     testEditingBatch();
     testLaterParagraphsMatchTheFirst();
     testHelpersCrossParagraphs();
+    testEqualContent();
+    testUnequalText();
+    testUnequalAttributes();
+    testAttributeRanges();
+    testEqualityOfDefaults();
+    testEqualityAcrossEdits();
 }
 
 /*
@@ -1221,6 +1229,383 @@ void TypesetterTests::testHelpersCrossParagraphs() {
     assert(TextSourceFindWhitespace(&text->source, 2, 4) == 2);
     assert(TextSourceGetTrailingWhitespaceStart(&text->source, 0, 4) == 4);
 
+    TRTypesetterRelease(text);
+    TRTypefaceRelease(typeface);
+}
+
+/* ---------- Equality ---------- */
+
+static TRAttribute makeAttribute(TRAttributeType type) {
+    TRAttribute attribute = {};
+    attribute.type = type;
+
+    return attribute;
+}
+
+static TRAttribute floatAttribute(TRAttributeType type, TRFloat TRAttributeValue::*member,
+    TRFloat value) {
+    TRAttribute attribute = makeAttribute(type);
+    attribute.value.*member = value;
+
+    return attribute;
+}
+
+/* Compares in both directions, which MUST give the same answer. */
+static bool isEqual(TRTypesetterRef first, TRTypesetterRef second) {
+    TRBoolean result = TRTypesetterIsEqual(first, second);
+    assert(TRTypesetterIsEqual(second, first) == result);
+
+    return result == TRTrue;
+}
+
+/* A text of two paragraphs that has an attribute on a range of it. */
+static TRMutableTypesetterRef makeAttributedText(const TRAttribute &attribute,
+    TRUInteger index = 0, TRUInteger length = 2) {
+    TRMutableTypesetterRef text = makeTestText(u"ab c\ndef");
+    assert(TRTypesetterSetAttribute(text, index, length, &attribute));
+
+    return text;
+}
+
+void TypesetterTests::testEqualContent() {
+    TRTypefaceRef typeface = createTestTypeface("Roboto-Regular.abc.ttf");
+    TRAttribute defaults = makeAttribute(TRAttributeTypeface);
+    defaults.value.typeface = typeface;
+
+    TRTypesetterRef first = TRTypesetterCreate(u"abc\nab", 6, TRStringEncodingUTF16, &defaults, 1);
+    TRTypesetterRef second = TRTypesetterCreate(u"abc\nab", 6, TRStringEncodingUTF16, &defaults, 1);
+    assert(first != nullptr && second != nullptr && first != second);
+
+    assert(isEqual(first, first));
+    assert(isEqual(first, second));
+    assert(isEqual(nullptr, nullptr));
+    assert(!isEqual(first, nullptr));
+
+    /* A mutable typesetter with the same content is equal to an immutable one. */
+    TRMutableTypesetterRef copy = TRTypesetterCreateMutableCopy(first);
+    assert(isEqual(first, copy));
+
+    TRTypesetterRef empty = TRTypesetterCreate(nullptr, 0, TRStringEncodingUTF16, &defaults, 1);
+    TRMutableTypesetterRef mutableEmpty = TRTypesetterCreateMutable(TRStringEncodingUTF16,
+        &defaults, 1);
+    assert(isEqual(empty, mutableEmpty));
+    assert(!isEqual(empty, first));
+
+    /* A typesetter whose text was all deleted is as good as a new one. */
+    TRTypesetterDeleteCodeUnits(copy, 0, 6);
+    assert(isEqual(empty, copy));
+
+    TRTypesetterRelease(mutableEmpty);
+    TRTypesetterRelease(empty);
+    TRTypesetterRelease(copy);
+    TRTypesetterRelease(second);
+    TRTypesetterRelease(first);
+    TRTypefaceRelease(typeface);
+}
+
+void TypesetterTests::testUnequalText() {
+    TRTypesetterRef base = TRTypesetterCreate(u"abc", 3, TRStringEncodingUTF16, nullptr, 0);
+    TRTypesetterRef changed = TRTypesetterCreate(u"abd", 3, TRStringEncodingUTF16, nullptr, 0);
+    TRTypesetterRef shorter = TRTypesetterCreate(u"ab", 2, TRStringEncodingUTF16, nullptr, 0);
+    TRTypesetterRef utf8 = TRTypesetterCreate("abc", 3, TRStringEncodingUTF8, nullptr, 0);
+    TRTypesetterRef utf32 = TRTypesetterCreate(U"abc", 3, TRStringEncodingUTF32, nullptr, 0);
+
+    assert(!isEqual(base, changed));
+    assert(!isEqual(base, shorter));
+    assert(!isEqual(base, utf8));
+    assert(!isEqual(base, utf32));
+
+    TRTypesetterRelease(utf32);
+    TRTypesetterRelease(utf8);
+    TRTypesetterRelease(shorter);
+    TRTypesetterRelease(changed);
+    TRTypesetterRelease(base);
+}
+
+void TypesetterTests::testUnequalAttributes() {
+    /* The same font that is loaded twice gives two typefaces. */
+    TRTypefaceRef typeface = createTestTypeface("Roboto-Regular.abc.ttf");
+    TRTypefaceRef reloaded = createTestTypeface("Roboto-Regular.abc.ttf");
+    ReplacementState state;
+    TRReplacementRef replacement = createReplacement(&state, false);
+    TRReplacementRef otherReplacement = createReplacement(&state, false);
+    TROpenTypeFeature smallCaps = { TRTagMake('s', 'm', 'c', 'p'), 1 };
+    TROpenTypeFeature tabular = { TRTagMake('t', 'n', 'u', 'm'), 1 };
+    TRFontFeaturesRef features = TRFontFeaturesCreate(&smallCaps, 1);
+    TRFontFeaturesRef otherFeatures = TRFontFeaturesCreate(&tabular, 1);
+    int firstData = 0;
+    int secondData = 0;
+    vector<pair<TRAttribute, TRAttribute>> pairs;
+
+    auto addPair = [&pairs](TRAttributeType type, auto member, auto value, auto otherValue) {
+        TRAttribute attribute = makeAttribute(type);
+        TRAttribute other = makeAttribute(type);
+        attribute.value.*member = value;
+        other.value.*member = otherValue;
+        pairs.push_back({ attribute, other });
+    };
+    auto addFloats = [&addPair](TRAttributeType type, TRFloat TRAttributeValue::*member) {
+        addPair(type, member, 1.0f, 2.0f);
+    };
+
+    addPair(TRAttributeTypeface, &TRAttributeValue::typeface, typeface, reloaded);
+    addFloats(TRAttributeTypeSize, &TRAttributeValue::typeSize);
+    addFloats(TRAttributeScaleX, &TRAttributeValue::scaleX);
+    addFloats(TRAttributeScaleY, &TRAttributeValue::scaleY);
+    addFloats(TRAttributeBaselineOffset, &TRAttributeValue::baselineOffset);
+    addFloats(TRAttributeObliqueness, &TRAttributeValue::obliqueness);
+    addPair(TRAttributeReplacement, &TRAttributeValue::replacement, replacement, otherReplacement);
+    addPair(TRAttributeForegroundColor, &TRAttributeValue::foregroundColor, 1u, 2u);
+    addPair(TRAttributeBackgroundColor, &TRAttributeValue::backgroundColor, 1u, 2u);
+    addPair(TRAttributeUnderline, &TRAttributeValue::underline, TRBoolean(TRTrue),
+        TRBoolean(TRFalse));
+    addPair(TRAttributeStrikethrough, &TRAttributeValue::strikethrough, TRBoolean(TRTrue),
+        TRBoolean(TRFalse));
+    addPair(TRAttributeDecorationColor, &TRAttributeValue::decorationColor, 1u, 2u);
+    addPair(TRAttributeUserData, &TRAttributeValue::userData,
+        static_cast<const void *>(&firstData), static_cast<const void *>(&secondData));
+    addPair(TRAttributeLanguage, &TRAttributeValue::language, TRTagMake('U', 'R', 'D', ' '),
+        TRTagMake('E', 'N', 'G', ' '));
+    addPair(TRAttributeFontFeatures, &TRAttributeValue::fontFeatures, features, otherFeatures);
+    addPair(TRAttributeTextAlignment, &TRAttributeValue::textAlignment,
+        TRTextAlignment(TRTextAlignmentLeft), TRTextAlignment(TRTextAlignmentCenter));
+    addFloats(TRAttributeFirstLineHeadIndent, &TRAttributeValue::firstLineHeadIndent);
+    addFloats(TRAttributeHeadIndent, &TRAttributeValue::headIndent);
+    addFloats(TRAttributeTailIndent, &TRAttributeValue::tailIndent);
+    addPair(TRAttributeFirstIndentLineCount, &TRAttributeValue::firstIndentLineCount,
+        TRUInteger(1), TRUInteger(2));
+    addFloats(TRAttributeParagraphSpacingBefore, &TRAttributeValue::paragraphSpacingBefore);
+    addFloats(TRAttributeParagraphSpacing, &TRAttributeValue::paragraphSpacing);
+    addFloats(TRAttributeLineHeightMultiple, &TRAttributeValue::lineHeightMultiple);
+    addFloats(TRAttributeMinimumLineHeight, &TRAttributeValue::minimumLineHeight);
+    addFloats(TRAttributeMaximumLineHeight, &TRAttributeValue::maximumLineHeight);
+    addFloats(TRAttributeLineSpacing, &TRAttributeValue::lineSpacing);
+
+    /* Every type of attribute is covered. */
+    assert(pairs.size() == TRAttributeDecorationColor);
+
+    TRMutableTypesetterRef plain = makeTestText(u"ab c\ndef");
+
+    for (const auto &values : pairs) {
+        TRMutableTypesetterRef first = makeAttributedText(values.first);
+        TRMutableTypesetterRef same = makeAttributedText(values.first);
+        TRMutableTypesetterRef other = makeAttributedText(values.second);
+
+        assert(isEqual(first, same));
+        assert(!isEqual(first, other));
+        assert(!isEqual(first, plain));
+
+        TRTypesetterRelease(other);
+        TRTypesetterRelease(same);
+        TRTypesetterRelease(first);
+    }
+
+    /* Font features are compared by their settings, not by pointer. */
+    TRFontFeaturesRef sameFeatures = TRFontFeaturesCreate(&smallCaps, 1);
+    TRAttribute attribute = makeAttribute(TRAttributeFontFeatures);
+    attribute.value.fontFeatures = features;
+    TRMutableTypesetterRef first = makeAttributedText(attribute);
+    attribute.value.fontFeatures = sameFeatures;
+    TRMutableTypesetterRef second = makeAttributedText(attribute);
+    assert(isEqual(first, second));
+    TRTypesetterRelease(second);
+    TRTypesetterRelease(first);
+
+    /* A NaN is not equal to another one, but a typesetter is equal to itself. */
+    attribute = floatAttribute(TRAttributeHeadIndent, &TRAttributeValue::headIndent,
+        numeric_limits<TRFloat>::quiet_NaN());
+    first = makeAttributedText(attribute);
+    second = makeAttributedText(attribute);
+    assert(isEqual(first, first));
+    assert(!isEqual(first, second));
+    TRTypesetterRelease(second);
+    TRTypesetterRelease(first);
+
+    TRTypesetterRelease(plain);
+    TRFontFeaturesRelease(sameFeatures);
+    TRFontFeaturesRelease(otherFeatures);
+    TRFontFeaturesRelease(features);
+    TRReplacementRelease(otherReplacement);
+    TRReplacementRelease(replacement);
+    TRTypefaceRelease(reloaded);
+    TRTypefaceRelease(typeface);
+}
+
+void TypesetterTests::testAttributeRanges() {
+    TRAttribute color = makeAttribute(TRAttributeForegroundColor);
+    color.value.foregroundColor = 7;
+    TRAttribute scale = floatAttribute(TRAttributeScaleX, &TRAttributeValue::scaleX, 2.0f);
+
+    TRMutableTypesetterRef whole = makeAttributedText(color, 0, 4);
+    TRTypesetterSetAttribute(whole, 1, 2, &scale);
+
+    /* The same value on another range is not equal. */
+    TRMutableTypesetterRef moved = makeAttributedText(color, 1, 4);
+    TRTypesetterSetAttribute(moved, 1, 2, &scale);
+    assert(!isEqual(whole, moved));
+
+    /* The order of the changes and the pieces that they are made in do not matter. */
+    TRMutableTypesetterRef pieces = makeAttributedText(scale, 2, 1);
+    TRTypesetterSetAttribute(pieces, 3, 1, &color);
+    TRTypesetterSetAttribute(pieces, 0, 1, &color);
+    TRTypesetterSetAttribute(pieces, 1, 1, &scale);
+    TRTypesetterSetAttribute(pieces, 1, 2, &color);
+    assert(isEqual(whole, pieces));
+
+    /* A paragraph attribute covers its whole paragraph, whichever part of it it is set on. */
+    TRAttribute indent = floatAttribute(TRAttributeHeadIndent, &TRAttributeValue::headIndent, 4.0f);
+    TRMutableTypesetterRef atStart = makeAttributedText(indent, 0, 1);
+    TRMutableTypesetterRef atEnd = makeAttributedText(indent, 3, 1);
+    TRMutableTypesetterRef onSecond = makeAttributedText(indent, 5, 1);
+    assert(isEqual(atStart, atEnd));
+    assert(!isEqual(atStart, onSecond));
+
+    /* A value that is set is not equal to none, even if it is the one that is used without it. */
+    TRMutableTypesetterRef plain = makeTestText(u"ab c\ndef");
+    TRMutableTypesetterRef unscaled = makeAttributedText(
+        floatAttribute(TRAttributeScaleX, &TRAttributeValue::scaleX, 1.0f));
+    assert(!isEqual(plain, unscaled));
+
+    TRTypesetterRemoveAttribute(unscaled, 0, 2, TRAttributeScaleX);
+    assert(isEqual(plain, unscaled));
+
+    TRTypesetterRelease(unscaled);
+    TRTypesetterRelease(plain);
+    TRTypesetterRelease(onSecond);
+    TRTypesetterRelease(atEnd);
+    TRTypesetterRelease(atStart);
+    TRTypesetterRelease(pieces);
+    TRTypesetterRelease(moved);
+    TRTypesetterRelease(whole);
+}
+
+static TRTypesetterRef createWithDefaults(const vector<TRAttribute> &defaults) {
+    TRTypesetterRef typesetter = TRTypesetterCreate(u"abc", 3, TRStringEncodingUTF16,
+        defaults.data(), defaults.size());
+    assert(typesetter != nullptr);
+
+    return typesetter;
+}
+
+void TypesetterTests::testEqualityOfDefaults() {
+    TRTypefaceRef typeface = createTestTypeface("Roboto-Regular.abc.ttf");
+    TRTypefaceRef reloaded = createTestTypeface("Roboto-Regular.abc.ttf");
+    ReplacementState state;
+    TRReplacementRef replacement = createReplacement(&state, false);
+    TROpenTypeFeature smallCaps = { TRTagMake('s', 'm', 'c', 'p'), 1 };
+    TRFontFeaturesRef features = TRFontFeaturesCreate(&smallCaps, 1);
+    TRFontFeaturesRef sameFeatures = TRFontFeaturesCreate(&smallCaps, 1);
+
+    TRAttribute typefaceDefault = makeAttribute(TRAttributeTypeface);
+    typefaceDefault.value.typeface = typeface;
+    TRAttribute reloadedDefault = makeAttribute(TRAttributeTypeface);
+    reloadedDefault.value.typeface = reloaded;
+    TRAttribute replacementDefault = makeAttribute(TRAttributeReplacement);
+    replacementDefault.value.replacement = replacement;
+    TRAttribute languageDefault = makeAttribute(TRAttributeLanguage);
+    languageDefault.value.language = TRTagMake('U', 'R', 'D', ' ');
+    TRAttribute featuresDefault = makeAttribute(TRAttributeFontFeatures);
+    featuresDefault.value.fontFeatures = features;
+
+    /* Each of these changes something of the defaults. */
+    const vector<TRAttribute> changes = {
+        reloadedDefault,
+        floatAttribute(TRAttributeTypeSize, &TRAttributeValue::typeSize, 20.0f),
+        floatAttribute(TRAttributeBaselineOffset, &TRAttributeValue::baselineOffset, 2.0f),
+        floatAttribute(TRAttributeObliqueness, &TRAttributeValue::obliqueness, 0.5f),
+        floatAttribute(TRAttributeScaleX, &TRAttributeValue::scaleX, 2.0f),
+        floatAttribute(TRAttributeScaleY, &TRAttributeValue::scaleY, 2.0f),
+        replacementDefault,
+        languageDefault,
+        featuresDefault
+    };
+
+    TRTypesetterRef base = createWithDefaults({ typefaceDefault });
+
+    for (const TRAttribute &change : changes) {
+        TRTypesetterRef first = createWithDefaults({ typefaceDefault, change });
+        TRTypesetterRef second = createWithDefaults({ typefaceDefault, change });
+
+        assert(isEqual(first, second));
+        assert(!isEqual(base, first));
+
+        TRTypesetterRelease(second);
+        TRTypesetterRelease(first);
+    }
+
+    /* Font features are compared by their settings. */
+    TRTypesetterRef first = createWithDefaults({ featuresDefault });
+    featuresDefault.value.fontFeatures = sameFeatures;
+    TRTypesetterRef second = createWithDefaults({ featuresDefault });
+    assert(isEqual(first, second));
+    TRTypesetterRelease(second);
+    TRTypesetterRelease(first);
+
+    /* Features with no settings are not the same as no features. */
+    TRFontFeaturesRef noSettings = TRFontFeaturesCreate(nullptr, 0);
+    featuresDefault.value.fontFeatures = noSettings;
+    first = createWithDefaults({ typefaceDefault, featuresDefault });
+    assert(!isEqual(base, first));
+    TRTypesetterRelease(first);
+    TRFontFeaturesRelease(noSettings);
+
+    /* The defaults are compared by the values that the text is shaped with. */
+    TRAttribute color = makeAttribute(TRAttributeForegroundColor);
+    color.value.foregroundColor = 7;
+    first = createWithDefaults({ typefaceDefault, color,
+        floatAttribute(TRAttributeTypeSize, &TRAttributeValue::typeSize, 16.0f),
+        floatAttribute(TRAttributeScaleX, &TRAttributeValue::scaleX, 1.0f) });
+    assert(isEqual(base, first));
+    TRTypesetterRelease(first);
+
+    first = createWithDefaults({ typefaceDefault,
+        floatAttribute(TRAttributeTypeSize, &TRAttributeValue::typeSize, -5.0f) });
+    second = createWithDefaults({ typefaceDefault,
+        floatAttribute(TRAttributeTypeSize, &TRAttributeValue::typeSize, 0.0f) });
+    assert(isEqual(first, second));
+    TRTypesetterRelease(second);
+    TRTypesetterRelease(first);
+
+    TRTypesetterRelease(base);
+    TRFontFeaturesRelease(sameFeatures);
+    TRFontFeaturesRelease(features);
+    TRReplacementRelease(replacement);
+    TRTypefaceRelease(reloaded);
+    TRTypefaceRelease(typeface);
+}
+
+void TypesetterTests::testEqualityAcrossEdits() {
+    TRTypefaceRef typeface = createTestTypeface("Roboto-Regular.abc.ttf");
+    TRMutableTypesetterRef text = makeTestText(u"abc\nab", typeface, EmSize);
+    TRMutableTypesetterRef copy = TRTypesetterCreateMutableCopy(text);
+    TRAttribute color = makeAttribute(TRAttributeForegroundColor);
+    color.value.foregroundColor = 7;
+
+    assert(isEqual(text, copy));
+
+    TRTypesetterAppendCodeUnits(copy, u"c", 1);
+    assert(!isEqual(text, copy));
+    TRTypesetterDeleteCodeUnits(copy, 6, 1);
+    assert(isEqual(text, copy));
+
+    /* A batch of edits can be compared while it is open. */
+    TRTypesetterBeginEditing(copy);
+    assert(isEqual(text, copy));
+
+    TRTypesetterSetAttribute(copy, 1, 2, &color);
+    assert(!isEqual(text, copy));
+    TRTypesetterRemoveAttribute(copy, 1, 2, TRAttributeForegroundColor);
+    assert(isEqual(text, copy));
+
+    TRTypesetterReplaceCodeUnits(copy, 0, 1, u"x", 1);
+    assert(!isEqual(text, copy));
+    TRTypesetterReplaceCodeUnits(copy, 0, 1, u"a", 1);
+    assert(isEqual(text, copy));
+
+    TRTypesetterEndEditing(copy);
+    assert(isEqual(text, copy));
+
+    TRTypesetterRelease(copy);
     TRTypesetterRelease(text);
     TRTypefaceRelease(typeface);
 }

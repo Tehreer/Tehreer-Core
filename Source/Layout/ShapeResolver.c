@@ -423,6 +423,11 @@ TR_INTERNAL ShapeDefaultsRef ShapeDefaultsCreate(const TRAttribute *attributes, 
     return defaults;
 }
 
+TR_INTERNAL TRBoolean ShapeDefaultsIsEqual(ShapeDefaultsRef first, ShapeDefaultsRef second)
+{
+    return (first == second || EqualStyles(&first->style, &second->style));
+}
+
 TR_INTERNAL ShapeDefaultsRef ShapeDefaultsRetain(ShapeDefaultsRef defaults)
 {
     return ObjectRetain((ObjectRef)defaults);
