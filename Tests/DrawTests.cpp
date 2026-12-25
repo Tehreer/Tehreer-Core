@@ -65,6 +65,7 @@ static TRSize makeSize(TRFloat width, TRFloat height)
 
 void DrawTests::run() {
     testGlyphRunImages();
+    testObliqueness();
     testRendererIsRestored();
     testForegroundColorFallback();
     testRenderScale();
@@ -457,6 +458,101 @@ void computeRoom(void *userData, TRFloat, TRReplacementRoom *room) {
     room->extent = *static_cast<TRFloat *>(userData);
 }
 
+}
+
+void DrawTests::testObliqueness() {
+    Fixture f(u"abc");
+    TRAttribute attribute = {};
+    attribute.type = TRAttributeObliqueness;
+    attribute.value.obliqueness = 0.5f;
+
+    TRComposedLineRef upright = f.line(0, 3);
+    TRTypesetterSetAttribute(f.text, 0, 3, &attribute);
+    TRComposedLineRef oblique = f.line(0, 3);
+    TRGlyphRunRef uprightRun = TRComposedLineGetGlyphRun(upright, 0);
+    TRGlyphRunRef obliqueRun = TRComposedLineGetGlyphRun(oblique, 0);
+    assert(TRGlyphRunGetObliqueness(uprightRun) == 0.0f);
+    assert(TRGlyphRunGetObliqueness(obliqueRun) == 0.5f);
+
+    /* The slant does not move the glyphs along the line. */
+    assert(TRGlyphRunGetWidth(obliqueRun) == TRGlyphRunGetWidth(uprightRun));
+
+    TRRendererRef renderer = TRRendererCreate();
+    TRRect plain = TRGlyphRunComputeInkBox(uprightRun, renderer);
+    TRRect slanted = TRGlyphRunComputeInkBox(obliqueRun, renderer);
+    assert(slanted.size.width > plain.size.width);
+    assert(slanted.origin.x + slanted.size.width > plain.origin.x + plain.size.width);
+    assert(TRRendererGetSkewX(renderer) == 0.0f);
+
+    /* A positive obliqueness leans the way that a negative skew of a renderer does. */
+    TRRendererSetSkewX(renderer, -0.5f);
+    TRRect skewed = TRGlyphRunComputeInkBox(uprightRun, renderer);
+    assert(skewed.origin.x == slanted.origin.x && skewed.size.width == slanted.size.width);
+
+    /* The obliqueness is added to the skew of the renderer, which is left as it was. */
+    TRRendererSetSkewX(renderer, 0.5f);
+    TRRect cancelled = TRGlyphRunComputeInkBox(obliqueRun, renderer);
+    assert(cancelled.origin.x == plain.origin.x && cancelled.size.width == plain.size.width);
+    assert(TRRendererGetSkewX(renderer) == 0.5f);
+
+    TRRect lineBox = TRComposedLineComputeInkBox(oblique, renderer);
+    assert(lineBox.size.width == plain.size.width);
+    TRRendererRelease(renderer);
+
+    /* Drawing gives the slanted images. */
+    Recorder first, second;
+    TRRendererRef uprightRenderer = createRecordingRenderer(&first, imageCallbacks());
+    TRRendererRef obliqueRenderer = createRecordingRenderer(&second, imageCallbacks());
+    TRPoint origin = { 0.0f, 0.0f };
+    TRGlyphRunDraw(uprightRun, uprightRenderer, origin);
+    TRGlyphRunDraw(obliqueRun, obliqueRenderer, origin);
+    assert(first.ops.size() == second.ops.size() && !first.ops.empty());
+    assert(second.ops[0].width > first.ops[0].width);
+    assert(TRRendererGetSkewX(obliqueRenderer) == 0.0f);
+    TRRendererRelease(obliqueRenderer);
+    TRRendererRelease(uprightRenderer);
+
+    TRComposedLineRelease(oblique);
+    TRComposedLineRelease(upright);
+
+    /* The clip of a split cluster reaches over the slanted ink, which is slanted only once. */
+    Fixture split(u"\u0628\u064E\u0628", "NotoNastaliqUrdu-Regular.ttf");
+    TRTypesetterSetAttribute(split.text, 0, 3, &attribute);
+    TRComposedLineRef cut = split.line(1, 3);
+    TRGlyphRunRef cutRun = TRComposedLineGetGlyphRun(cut, 0);
+    assert(TRGlyphRunGetStartExtraLength(cutRun) == 1);
+
+    Recorder clipped;
+    TRRendererRef clipRenderer = createRecordingRenderer(&clipped, imageCallbacks());
+    TRPoint clipOrigin = { 20.0f, 160.0f };
+    TRGlyphRunDraw(cutRun, clipRenderer, clipOrigin);
+    ClipEdges edges = expectedClipEdges(cutRun, clipOrigin, 1.0f);
+    assert(!clipped.ops.empty() && clipped.ops[0].hasClip);
+    /* The text runs to the left, so the start of the run is cut and its other side is free. */
+    assert(clipped.ops[0].clip.origin.x == edges.farLeft);
+    TRRendererRelease(clipRenderer);
+    TRComposedLineRelease(cut);
+
+    /* A glyph that shaping raises or lowers leans with the text around it. */
+    Fixture urdu(u"\u0628\u062C\u0628\u062C", "NotoNastaliqUrdu-Regular.ttf");
+    TRComposedLineRef flat = urdu.line(0, 4);
+    TRTypesetterSetAttribute(urdu.text, 0, 4, &attribute);
+    TRComposedLineRef leaning = urdu.line(0, 4);
+    TRGlyphRunRef flatRun = TRComposedLineGetGlyphRun(flat, 0);
+    TRGlyphRunRef leaningRun = TRComposedLineGetGlyphRun(leaning, 0);
+    const TRPoint *flatOffsets = TRGlyphRunGetGlyphOffsetsPtr(flatRun);
+    const TRPoint *leaningOffsets = TRGlyphRunGetGlyphOffsetsPtr(leaningRun);
+    bool isRaised = false;
+
+    for (TRUInteger i = 0; i < TRGlyphRunGetGlyphCount(flatRun); i++) {
+        assert(leaningOffsets[i].y == flatOffsets[i].y);
+        assert(std::fabs(leaningOffsets[i].x - (flatOffsets[i].x + 0.5f * flatOffsets[i].y)) < 0.01f);
+        isRaised = (isRaised || flatOffsets[i].y != 0.0f);
+    }
+    assert(isRaised);
+
+    TRComposedLineRelease(leaning);
+    TRComposedLineRelease(flat);
 }
 
 void DrawTests::testGlyphRunImages() {

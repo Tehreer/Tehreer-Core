@@ -379,7 +379,7 @@ void RendererTests::testScalesAndSkew() {
     assert(TRGlyphImageGetWidth(tall) == TRGlyphImageGetWidth(base));
     TRRendererSetScaleY(f.renderer, 1.0f);
 
-    /* A skew moves the top of a glyph to the right, which makes its image wider. */
+    /* A positive skew moves the top of a glyph to the left, which makes its image wider. */
     TRRendererSetSkewX(f.renderer, 0.25f);
     TRGlyphImageRef skewed = TRRendererCreateGlyphImage(f.renderer, GlyphA);
     assertSize(skewed, -2, 17, 18, 17);

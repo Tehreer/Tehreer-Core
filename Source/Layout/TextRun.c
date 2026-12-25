@@ -78,6 +78,7 @@ static TextRunRef AllocateTextRun(TextRunKind kind, TRUInteger codeUnitStart,
         textRun->typeSize = typeSize;
         textRun->scaleX = 1.0f;
         textRun->scaleY = 1.0f;
+        textRun->obliqueness = 0.0f;
         textRun->ascent = 0.0f;
         textRun->descent = 0.0f;
         textRun->leading = 0.0f;
@@ -141,7 +142,8 @@ static TRUInteger GetBackwardGlyphIndex(TextRunRef textRun, TRUInteger mappingIn
 
 TR_INTERNAL TextRunRef TextRunCreateIntrinsic(TRUInteger codeUnitStart, TRUInteger codeUnitEnd,
     TRUInt8 bidiLevel, TRTypefaceRef typeface, TRFloat typeSize, TRFloat scaleX, TRFloat scaleY,
-    TRFloat baselineOffset, TRShapingResultRef shapingResult, TRWritingDirection writingDirection)
+    TRFloat baselineOffset, TRFloat obliqueness, TRShapingResultRef shapingResult,
+    TRWritingDirection writingDirection)
 {
     TRUInteger glyphCount = TRShapingResultGetGlyphCount(shapingResult);
     TextRunRef textRun;
@@ -161,6 +163,7 @@ TR_INTERNAL TextRunRef TextRunCreateIntrinsic(TRUInteger codeUnitStart, TRUInteg
         textRun->writingDirection = writingDirection;
         textRun->scaleX = scaleX;
         textRun->scaleY = scaleY;
+        textRun->obliqueness = obliqueness;
         textRun->ascent = (TRFloat)TRTypefaceGetAscent(typeface) * sizeScale;
         textRun->descent = (TRFloat)TRTypefaceGetDescent(typeface) * sizeScale;
         textRun->leading = (TRFloat)TRTypefaceGetLeading(typeface) * sizeScale;
@@ -171,8 +174,12 @@ TR_INTERNAL TextRunRef TextRunCreateIntrinsic(TRUInteger codeUnitStart, TRUInteg
         }
 
         for (index = 0; index < glyphCount; index++) {
-            textRun->glyphOffsets[index].x = (offsets[index].x * scaleX);
-            textRun->glyphOffsets[index].y = (offsets[index].y * scaleY) + baselineOffset;
+            TRFloat offsetX = offsets[index].x * scaleX;
+            TRFloat offsetY = offsets[index].y * scaleY;
+
+            /* A glyph that shaping raised, such as a mark, leans along with what it sits on. */
+            textRun->glyphOffsets[index].x = offsetX + (obliqueness * offsetY);
+            textRun->glyphOffsets[index].y = offsetY + baselineOffset;
             textRun->glyphAdvances[index] = advances[index] * scaleX;
         }
 

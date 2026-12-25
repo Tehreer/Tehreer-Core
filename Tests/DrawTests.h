@@ -27,6 +27,7 @@ public:
 
 private:
     void testGlyphRunImages();
+    void testObliqueness();
     void testRendererIsRestored();
     void testForegroundColorFallback();
     void testRenderScale();

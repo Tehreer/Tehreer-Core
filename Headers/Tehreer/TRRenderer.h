@@ -236,9 +236,9 @@ TR_PUBLIC void TRRendererSetScaleY(TRRendererRef renderer, TRFloat scaleY);
 TR_PUBLIC TRFloat TRRendererGetSkewX(TRRendererRef renderer);
 
 /**
- * Sets the horizontal skew of the glyphs: the distance that a point moves to the right for each
- * unit that it is above the baseline. Slanted text has a positive skew. The default is 0. It does
- * not apply to the images of a font that has only bitmap strikes.
+ * Sets the horizontal skew of the glyphs: the distance that a point moves to the left for each unit
+ * that it is above the baseline. Text that leans to the right, as italic text does, has a negative
+ * skew. The default is 0. It does not apply to the images of a font that has only bitmap strikes.
  *
  * @param renderer
  *      The renderer.

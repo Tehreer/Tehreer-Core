@@ -157,7 +157,7 @@ static TextRunRef ShapeIntrinsicRun(ResolverContext *context, const UniformRun *
     if (shapingResult) {
         textRun = TextRunCreateIntrinsic(run->start, run->end, run->level,
             style->typeface, style->typeSize, style->scaleX, style->scaleY,
-            style->baselineOffset, shapingResult, direction);
+            style->baselineOffset, style->obliqueness, shapingResult, direction);
 
         TRShapingResultRelease(shapingResult);
     }

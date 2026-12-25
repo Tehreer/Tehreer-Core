@@ -156,6 +156,20 @@ TR_PUBLIC TRFloat TRGlyphRunGetScaleX(TRGlyphRunRef run);
 TR_PUBLIC TRFloat TRGlyphRunGetScaleY(TRGlyphRunRef run);
 
 /**
+ * Returns the obliqueness of the run: the distance that a point of its glyphs moves to the right for
+ * each unit that it is above the baseline. The offsets of the glyphs already account for it, and
+ * `TRGlyphRunDraw()` slants the glyphs by it. A caller that renders the glyphs on its own subtracts
+ * it from the skew of its renderer, as given to `TRRendererSetSkewX()`. It does not slant the images
+ * of a font that has only bitmap strikes.
+ *
+ * @param run
+ *      The glyph run.
+ * @return
+ *      The obliqueness of the run, which is 0 for upright text.
+ */
+TR_PUBLIC TRFloat TRGlyphRunGetObliqueness(TRGlyphRunRef run);
+
+/**
  * Returns the replacement that the run is for, or `NULL` if its glyphs come from the text. The
  * replacement is not retained for the caller.
  *
@@ -454,7 +468,8 @@ TR_PUBLIC TRUInteger TRGlyphRunGetCodeUnitIndexAtDistance(TRGlyphRunRef run, TRF
  * the y axis pointing down.
  *
  * The renderer is set up for the run while it is measured, which is its typeface, type size,
- * scales and direction, and it gets back what it had before.
+ * scales, skew and direction, and it gets back what it had before. The obliqueness of the run is
+ * added to the slant that the renderer already has.
  *
  * @param run
  *      The run.
@@ -480,7 +495,7 @@ TR_PUBLIC TRRect TRGlyphRunComputeInkBox(TRGlyphRunRef run, TRRendererRef render
  * underline and strikethrough are drawn with the decoration color, or else the foreground color,
  * and take their position and thickness from the typeface; they are not drawn for a replacement.
  *
- * The renderer is set up for the run while it draws, with its typeface, type size, scales,
+ * The renderer is set up for the run while it draws, with its typeface, type size, scales, skew,
  * direction and foreground color, and it gets back what it had before. Its render scale, draw
  * style, stroke settings and callbacks are not changed.
  *

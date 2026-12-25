@@ -44,6 +44,7 @@ typedef struct _RendererState {
     TRFloat typeSize;
     TRFloat scaleX;
     TRFloat scaleY;
+    TRFloat skewX;
     TRWritingDirection writingDirection;
     TRColor foregroundColor;
 } RendererState;
@@ -194,6 +195,7 @@ static void SaveRendererState(TRRendererRef renderer, RendererState *state)
     state->typeSize = renderer->typeSize;
     state->scaleX = renderer->scaleX;
     state->scaleY = renderer->scaleY;
+    state->skewX = renderer->skewX;
     state->writingDirection = renderer->writingDirection;
     state->foregroundColor = renderer->foregroundColor;
 
@@ -202,12 +204,19 @@ static void SaveRendererState(TRRendererRef renderer, RendererState *state)
     }
 }
 
+/*
+ * A positive skew of a renderer leans to the left, while the obliqueness of a run leans to the right
+ * and is added to what the renderer has. Applying a run twice adds it twice.
+ */
 static void ApplyRunToRenderer(TRRendererRef renderer, TextRunRef textRun)
 {
+    TRFloat skewX = TRRendererGetSkewX(renderer) - textRun->obliqueness;
+
     TRRendererSetTypeface(renderer, textRun->typeface);
     TRRendererSetTypeSize(renderer, textRun->typeSize);
     TRRendererSetScaleX(renderer, textRun->scaleX);
     TRRendererSetScaleY(renderer, textRun->scaleY);
+    TRRendererSetSkewX(renderer, skewX);
     TRRendererSetWritingDirection(renderer, textRun->writingDirection);
 }
 
@@ -217,6 +226,7 @@ static void RestoreRendererState(TRRendererRef renderer, const RendererState *st
     TRRendererSetTypeSize(renderer, state->typeSize);
     TRRendererSetScaleX(renderer, state->scaleX);
     TRRendererSetScaleY(renderer, state->scaleY);
+    TRRendererSetSkewX(renderer, state->skewX);
     TRRendererSetWritingDirection(renderer, state->writingDirection);
     TRRendererSetForegroundColor(renderer, state->foregroundColor);
 
@@ -320,7 +330,9 @@ static void PlanGlyphClips(TRGlyphRunRef glyphRun, TRRendererRef renderer, TRPoi
     GlyphExtent extent, GlyphClips *clips)
 {
     TRFloat scale = renderer->renderScale;
-    TRRect inkBox = TRGlyphRunComputeInkBox(glyphRun, renderer);
+    TRRect inkBox = TRRendererComputeRunInkBox(renderer, TRGlyphRunGetGlyphIDsPtr(glyphRun),
+        TRGlyphRunGetGlyphOffsetsPtr(glyphRun), TRGlyphRunGetAdvances(glyphRun),
+        glyphRun->glyphCount);
     TRFloat inkLeft = baseline.x + extent.left + inkBox.origin.x;
     TRFloat inkRight = inkLeft + inkBox.size.width;
     TRFloat inkTop = baseline.y + inkBox.origin.y;
@@ -830,6 +842,11 @@ TRFloat TRGlyphRunGetScaleX(TRGlyphRunRef run)
 TRFloat TRGlyphRunGetScaleY(TRGlyphRunRef run)
 {
     return run->textRun->scaleY;
+}
+
+TRFloat TRGlyphRunGetObliqueness(TRGlyphRunRef run)
+{
+    return run->textRun->obliqueness;
 }
 
 TRReplacementRef TRGlyphRunGetReplacement(TRGlyphRunRef run)

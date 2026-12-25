@@ -36,7 +36,7 @@ enum {
     TRAttributeScaleX = 3,                  /**< Horizontal scale of the glyphs; 1.0 by default. */
     TRAttributeScaleY = 4,                  /**< Vertical scale of the glyphs; 1.0 by default. */
     TRAttributeBaselineOffset = 5,          /**< Distance to raise the text above its baseline. */
-    TRAttributeObliqueness = 6,             /**< Skew of the glyphs. It keeps runs apart. */
+    TRAttributeObliqueness = 6,             /**< Rightward slant of the glyphs; 0 by default. */
     TRAttributeReplacement = 7,             /**< Content that replaces the text of the range. */
     TRAttributeLanguage = 8,                /**< OpenType language tag of the text; see below. */
     TRAttributeFontFeatures = 9,            /**< OpenType feature settings; see below. */
@@ -162,7 +162,7 @@ typedef union _TRAttributeValue {
     TRFloat scaleX;                     /**< Value of `TRAttributeScaleX`. */
     TRFloat scaleY;                     /**< Value of `TRAttributeScaleY`. */
     TRFloat baselineOffset;             /**< Value of `TRAttributeBaselineOffset`. */
-    TRFloat obliqueness;                /**< Value of `TRAttributeObliqueness`. */
+    TRFloat obliqueness;                /**< Value of `TRAttributeObliqueness`: x per unit of height. */
     TRReplacementRef replacement;       /**< Value of `TRAttributeReplacement`. */
     TRTag language;                     /**< Value of `TRAttributeLanguage`. */
     TRFontFeaturesRef fontFeatures;     /**< Value of `TRAttributeFontFeatures`. */

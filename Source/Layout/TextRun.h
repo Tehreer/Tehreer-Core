@@ -52,6 +52,7 @@ typedef struct _TextRun {
     TRFloat typeSize;
     TRFloat scaleX;
     TRFloat scaleY;
+    TRFloat obliqueness;
     TRFloat ascent;
     TRFloat descent;
     TRFloat leading;
@@ -75,7 +76,8 @@ typedef struct _TextRun {
  */
 TR_INTERNAL TextRunRef TextRunCreateIntrinsic(TRUInteger codeUnitStart, TRUInteger codeUnitEnd,
     TRUInt8 bidiLevel, TRTypefaceRef typeface, TRFloat typeSize, TRFloat scaleX, TRFloat scaleY,
-    TRFloat baselineOffset, TRShapingResultRef shapingResult, TRWritingDirection writingDirection);
+    TRFloat baselineOffset, TRFloat obliqueness, TRShapingResultRef shapingResult,
+    TRWritingDirection writingDirection);
 
 /*
  * Creates a run for a replacement with the room that it takes for the given layout width. The
