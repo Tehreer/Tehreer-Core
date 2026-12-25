@@ -18,6 +18,7 @@
 
 #ifdef TR_CONFIG_UNITY
 
+#include <API/TRAttribute.c>
 #include <API/TRAttributeList.c>
 #include <API/TRComposedFrame.c>
 #include <API/TRComposedLine.c>

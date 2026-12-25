@@ -60,6 +60,7 @@ void AttributeListTests::run() {
     testForegroundColorAttribute();
     testDecorationAttributes();
     testUserDataAttribute();
+    testRegisterAfterTypesetter();
 }
 
 static TRAttribute makeTypeSize(TRFloat size) {
@@ -828,6 +829,20 @@ void AttributeListTests::testDecorationAttributes() {
     list = TRTypesetterCopyAttributes(text, 0, &length);
     assert(TRAttributeListGetCount(list) == 0 && length == 6);
     TRAttributeListRelease(list);
+
+    TRTypesetterRelease(text);
+}
+
+void AttributeListTests::testRegisterAfterTypesetter() {
+    TRMutableTypesetterRef text = createText();
+    TRCustomAttributeInfo info = {};
+
+    /* Attributes are only registered before the first typesetter. */
+    assert(!TRAttributeRegisterCustom(&info, 1));
+
+    TRAttribute attribute = {};
+    attribute.type = TRAttributeFirstCustom;
+    assert(!TRTypesetterSetAttribute(text, 0, 3, &attribute));
 
     TRTypesetterRelease(text);
 }

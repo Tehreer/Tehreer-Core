@@ -236,7 +236,8 @@ TR_INTERNAL TRBoolean TextSourceAddVisualRuns(TextSourceRef source, TRUInteger s
 
 /*
  * Gets what the text is painted with from the attributes at an index, and returns the number of
- * code units from the index that have the same attributes.
+ * code units from the index that have the same attributes. The caller releases the attribute list
+ * of the paint, if it has one.
  */
 TR_INTERNAL TRUInteger TextSourceGetPaint(TextSourceRef source, TRUInteger index,
     GlyphRunPaint *paint);

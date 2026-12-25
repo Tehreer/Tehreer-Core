@@ -47,6 +47,7 @@ private:
     void testForegroundColorAttribute();
     void testDecorationAttributes();
     void testUserDataAttribute();
+    void testRegisterAfterTypesetter();
 };
 
 }

@@ -18,6 +18,7 @@
 #include <string.h>
 
 #include <Tehreer/TRAttribute.h>
+#include <Tehreer/TRAttributeList.h>
 
 #include <API/TRAssert.h>
 #include <API/TRBase.h>
@@ -88,6 +89,13 @@ static TRBoolean FindVisualRuns(TextSourceRef source, TRUInteger start, TRUInteg
     return isFound;
 }
 
+static void ReleasePaint(GlyphRunPaint *paint)
+{
+    if (paint->attributes) {
+        TRAttributeListRelease(paint->attributes);
+    }
+}
+
 /* A replacement is taken as a whole, and its room is decided by the layout width. */
 static TRUInteger AppendReplacementRun(TextSourceRef source, RunList *list,
     const RunCursor *run, TRUInteger insertIndex, TRUInteger start, TRUInteger end,
@@ -106,6 +114,8 @@ static TRUInteger AppendReplacementRun(TextSourceRef source, RunList *list,
     } else {
         list->hasFailed = TRTrue;
     }
+
+    ReleasePaint(&paint);
 
     if (isForwardRun) {
         insertIndex += 1;
@@ -135,6 +145,7 @@ static TRUInteger AppendPaintedRuns(TextSourceRef source, RunList *list,
 
         RunListInsert(list, insertIndex,
             TRGlyphRunCreate(run->textRun, run->paragraph.start, spanStart, spanEnd, &paint));
+        ReleasePaint(&paint);
 
         if (isForwardRun) {
             insertIndex += 1;

@@ -28,13 +28,13 @@
  * The attributes that decide how text is shaped are in a group of their own, so that a change of
  * the other ones, such as the foreground color, does not split the runs that are shaped.
  */
-#define AttributeGroupShaping   ((SBAttributeGroup)1)
+#define AttributeGroupShaping   ((SBAttributeGroup)TRAttributeGroupShaping)
 
 /*
  * The attributes that decide how shaped text is painted are in a group of their own too, so that a
  * change of the other ones, such as the typeface, does not split the spans that are painted alike.
  */
-#define AttributeGroupPaint     ((SBAttributeGroup)2)
+#define AttributeGroupPaint     ((SBAttributeGroup)TRAttributeGroupPaint)
 
 typedef struct _AttributeRegistry {
     SBAttributeRegistryRef _registry;
@@ -45,6 +45,14 @@ typedef struct _AttributeRegistry {
  * process-wide attribute registry on first use. Returns `SBAttributeIDNone` for an unknown type.
  */
 TR_INTERNAL SBAttributeID AttributeRegistryGetAttributeID(TRAttributeType type);
+
+/**
+ * Adds the attributes of the owner to the process-wide attribute registry, creating it with them.
+ * The count MUST NOT be zero, and the scopes MUST be valid. Returns `TRFalse` if the registry
+ * already exists, or on failure. It is not thread safe.
+ */
+TR_INTERNAL TRBoolean AttributeRegistryRegisterCustom(const TRCustomAttributeInfo *infos,
+    TRUInteger count);
 
 /**
  * Creates a text config that uses the process-wide attribute registry, creating the registry on

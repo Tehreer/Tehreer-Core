@@ -60,13 +60,46 @@ enum {
     TRAttributeLineHeightMultiple = 0x87,   /**< Factor that scales the height of the lines. */
     TRAttributeMinimumLineHeight = 0x88,    /**< Least height of a line. */
     TRAttributeMaximumLineHeight = 0x89,    /**< Greatest height of a line. */
-    TRAttributeLineSpacing = 0x8A           /**< Extra space added below each line. */
+    TRAttributeLineSpacing = 0x8A,          /**< Extra space added below each line. */
+
+    /* Attributes of the owner */
+    TRAttributeFirstCustom = 0x100          /**< The first of `TRAttributeRegisterCustom()`. */
 };
 /**
- * A type to represent the type of an attribute, which is one of the `TRAttribute*` constants above
- * and decides the member of `TRAttributeValue` to use.
+ * A type to represent the type of an attribute, which is one of the `TRAttribute*` constants above,
+ * or the type of a registered attribute, and decides the member of `TRAttributeValue` to use.
  */
 typedef TRUInt32 TRAttributeType;
+
+/**
+ * The range that an attribute applies to. Setting a paragraph attribute applies it to every
+ * paragraph that the range touches, while removing it only affects the paragraphs that lie wholly
+ * within the range.
+ */
+enum {
+    TRAttributeScopeCharacter = 0, /**< The exact range that the attribute is set on. */
+    TRAttributeScopeParagraph = 1  /**< Whole paragraphs. */
+};
+/**
+ * A type to represent the scope of an attribute, which is one of the `TRAttributeScope*` constants
+ * above.
+ */
+typedef TRUInt8 TRAttributeScope;
+
+/**
+ * What an attribute is about. The owner of registered attributes can use any other number for a
+ * group of its own, which tells them apart in the queries of SheenBidi on the text.
+ */
+enum {
+    TRAttributeGroupNone = 0,    /**< No group; the runs of lines do not depend on it. */
+    TRAttributeGroupShaping = 1, /**< Text with different values is never shaped together. */
+    TRAttributeGroupPaint = 2    /**< Glyph runs never span a change, and give the value. */
+};
+/**
+ * A type to represent the group of an attribute, which is one of the `TRAttributeGroup*` constants
+ * above, or a number of the owner.
+ */
+typedef TRUInt8 TRAttributeGroup;
 
 /**
  * The alignment of the lines of a paragraph. Leading and trailing follow the base direction of the
@@ -140,6 +173,7 @@ typedef union _TRAttributeValue {
     TRFloat minimumLineHeight;          /**< Value of `TRAttributeMinimumLineHeight`. */
     TRFloat maximumLineHeight;          /**< Value of `TRAttributeMaximumLineHeight`. */
     TRFloat lineSpacing;                /**< Value of `TRAttributeLineSpacing`. */
+    const void *custom;                 /**< Value of a registered attribute. */
 } TRAttributeValue;
 
 /**
@@ -150,6 +184,62 @@ typedef struct _TRAttribute {
     TRAttributeType type;           /**< The type of the attribute. */
     TRAttributeValue value;         /**< The value of the attribute. */
 } TRAttribute;
+
+/**
+ * The description of a registered attribute. Zero the structure before assigning its members one by
+ * one.
+ *
+ * The functions are optional. None of them is given a `NULL` value, which is equal only to `NULL`.
+ * They may be called from any thread, and must not use the typesetter, the line or the frame that
+ * they are called for.
+ */
+typedef struct _TRCustomAttributeInfo {
+    TRAttributeScope scope;     /**< The range that the attribute applies to. */
+    TRAttributeGroup group;     /**< What the attribute is about. */
+
+    /**
+     * Returns whether two different values are equal. It must be reflexive, symmetric and
+     * transitive, and its answer for two values must not change while Core holds them. Without it,
+     * a value is equal only to itself.
+     */
+    TRBoolean (*equal)(const void *first, const void *second);
+
+    /**
+     * Called for each reference that Core takes to a value, which can be many for one attribute.
+     */
+    void (*retain)(const void *value);
+
+    /**
+     * Called once for each reference that was taken with `retain`, when Core drops it.
+     */
+    void (*release)(const void *value);
+} TRCustomAttributeInfo;
+
+/**
+ * Registers the attributes of the owner of the process, such as a wrapper, which can then be set
+ * on, removed from and compared in a typesetter like any other attribute. Their types are
+ * `TRAttributeFirstCustom` for the first one, and one more for each of the others. Their values are
+ * pointers, in the `custom` member of `TRAttributeValue`.
+ *
+ * A registered attribute never changes the glyphs that are picked or the room that they take,
+ * though one of `TRAttributeGroupShaping` keeps the text on its two sides from being shaped
+ * together. It can be a default attribute like any other. Neighbouring text with equal values has
+ * one of them, which can be either one.
+ *
+ * All attributes are registered at once, and only before the first typesetter is created, so this
+ * is done when the process is launched. This function is not thread safe.
+ *
+ * @param attributes
+ *      The description of each attribute, in the order of their types. They are copied.
+ * @param count
+ *      The number of attributes.
+ * @return
+ *      `TRTrue` if the attributes were registered, `TRFalse` if `attributes` is `NULL`, `count` is
+ *      zero, a scope is not valid, a typesetter was created or attributes were registered before,
+ *      or on failure.
+ */
+TR_PUBLIC TRBoolean TRAttributeRegisterCustom(const TRCustomAttributeInfo *attributes,
+    TRUInteger count);
 
 TR_EXTERN_C_END
 

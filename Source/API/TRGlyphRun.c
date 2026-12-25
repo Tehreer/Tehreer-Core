@@ -19,6 +19,8 @@
 
 #include <math.h>
 
+#include <Tehreer/TRAttribute.h>
+#include <Tehreer/TRAttributeList.h>
 #include <Tehreer/TRGeometry.h>
 #include <Tehreer/TRRenderer.h>
 #include <Tehreer/TRTypeface.h>
@@ -97,6 +99,9 @@ static void FinalizeGlyphRun(ObjectRef object)
 {
     TRGlyphRun *glyphRun = object;
 
+    if (glyphRun->attributes) {
+        TRAttributeListRelease(glyphRun->attributes);
+    }
     TextRunRelease(glyphRun->textRun);
 }
 
@@ -141,6 +146,7 @@ static TRGlyphRun *AllocateGlyphRun(TextRunRef textRun, TRUInteger paragraphStar
         glyphRun->backgroundColor = 0;
         glyphRun->decorationColor = 0;
         glyphRun->userData = NULL;
+        glyphRun->attributes = NULL;
     }
 
     return glyphRun;
@@ -162,6 +168,10 @@ static void SetPaint(TRGlyphRun *glyphRun, const GlyphRunPaint *paint)
         glyphRun->backgroundColor = paint->backgroundColor;
         glyphRun->decorationColor = paint->decorationColor;
         glyphRun->userData = paint->userData;
+
+        if (paint->attributes) {
+            glyphRun->attributes = TRAttributeListRetain(paint->attributes);
+        }
     }
 }
 
@@ -172,6 +182,10 @@ static void CopyPaint(TRGlyphRun *glyphRun, TRGlyphRunRef source)
     glyphRun->backgroundColor = source->backgroundColor;
     glyphRun->decorationColor = source->decorationColor;
     glyphRun->userData = source->userData;
+
+    if (source->attributes) {
+        glyphRun->attributes = TRAttributeListRetain(source->attributes);
+    }
 }
 
 static void SaveRendererState(TRRendererRef renderer, RendererState *state)
@@ -869,6 +883,28 @@ TRBoolean TRGlyphRunGetDecorationColor(TRGlyphRunRef run, TRColor *decorationCol
 const void *TRGlyphRunGetUserData(TRGlyphRunRef run)
 {
     return run->userData;
+}
+
+const void *TRGlyphRunGetCustomValue(TRGlyphRunRef run, TRAttributeType type)
+{
+    const void *value = NULL;
+
+    /* A run keeps the values of painting only, as only those are the same over the whole of it. */
+    if (type >= TRAttributeFirstCustom && run->attributes) {
+        TRUInteger count = TRAttributeListGetCount(run->attributes);
+        TRUInteger index;
+
+        for (index = 0; index < count; index++) {
+            const TRAttribute *attribute = TRAttributeListGetItem(run->attributes, index);
+
+            if (attribute->type == type) {
+                value = attribute->value.custom;
+                break;
+            }
+        }
+    }
+
+    return value;
 }
 
 TRFloat TRGlyphRunGetAscent(TRGlyphRunRef run)

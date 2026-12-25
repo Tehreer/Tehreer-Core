@@ -236,6 +236,7 @@ if(BUILD_TESTS)
     CaretEdgesBuilderTests
     CaretUtilsTests
     ComposedLineTests
+    CustomAttributeTests
     DrawTests
     FaceMetadataTests
     FontFeaturesTests
@@ -292,6 +293,10 @@ if(BUILD_TESTS)
   set(ComposedLineTests
     Tests/ComposedLineTests.h
     Tests/ComposedLineTests.cpp
+  )
+  set(CustomAttributeTests
+    Tests/CustomAttributeTests.h
+    Tests/CustomAttributeTests.cpp
   )
   set(DrawTests
     Tests/DrawTests.h

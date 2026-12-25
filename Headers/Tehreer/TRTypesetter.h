@@ -121,12 +121,13 @@ typedef struct _TRTypesetter *TRMutableTypesetterRef;
  * @param encoding
  *      String encoding (UTF-8, UTF-16, or UTF-32).
  * @param defaultAttributes
- *      Attributes to use where the text has none, or `NULL`. Any attribute can be given, and the
- *      last one of a type wins. A `NULL` typeface, replacement or set of font features stands for
- *      none, and a negative type size is taken as zero. They are copied, and the typesetter retains
- *      what they hold. `TRTypesetterCopyAttributes()` does not report them, but the queries of the
- *      SheenBidi text do (see `Tehreer/TRSheenBidi.h`). A truncation token is painted with them
- *      too, though it is only shaped with the typeface and size of the text that it stands for.
+ *      Attributes to use where the text has none, or `NULL`. Any attribute can be given, including
+ *      the registered ones, and the last one of a type wins. A `NULL` typeface, replacement or set
+ *      of font features stands for none, and a negative type size is taken as zero. They are
+ *      copied, and the typesetter retains what they hold. `TRTypesetterCopyAttributes()` does not
+ *      report them, but the queries of the SheenBidi text do (see `Tehreer/TRSheenBidi.h`). A
+ *      truncation token is painted with them too, though it is only shaped with the typeface and
+ *      size of the text that it stands for.
  * @param defaultAttributeCount
  *      Number of default attributes.
  * @return
@@ -396,8 +397,9 @@ TR_PUBLIC TRBoolean TRTypesetterReplaceCodeUnits(TRMutableTypesetterRef typesett
 /**
  * Applies the specified attribute with the given value to the range of code units. If the attribute
  * already exists in parts of the range, those values are replaced. The attribute is copied. The
- * text retains the typeface, replacement or font features that the attribute holds; the user data
- * is a pointer that it only compares.
+ * text retains the typeface, replacement or font features that the attribute holds, and keeps the
+ * value of a registered attribute with its callbacks; the user data is a pointer that it only
+ * compares.
  *
  * @param typesetter
  *      Mutable typesetter.
@@ -416,7 +418,8 @@ TR_PUBLIC TRBoolean TRTypesetterSetAttribute(TRMutableTypesetterRef typesetter, 
 
 /**
  * Removes the specified attribute from the given range of code units. If the attribute is not
- * present in the range, this operation has no effect.
+ * present in the range, this operation has no effect. A paragraph attribute is only removed from
+ * the paragraphs that lie wholly within the range.
  *
  * @param typesetter
  *      Mutable typesetter.
@@ -637,9 +640,10 @@ TR_PUBLIC TRRange TRTypesetterGetBoundaryRange(TRTypesetterRef typesetter, TRUIn
  * are stored, without any Unicode normalization.
  *
  * Typefaces, replacements and user data are compared by pointer, so a font that is loaded twice
- * gives typefaces that are not equal. Font features are compared by their settings, and the other
- * values with `==`, so a NaN value is not equal to another one. An attribute that is set on a text
- * is not equal to no attribute, even if it has the value that is used without it. The default
+ * gives typefaces that are not equal. Font features are compared by their settings, the values of
+ * registered attributes by their `equal` callback (see `TRAttributeRegisterCustom()`), and the
+ * other values with `==`, so a NaN value is not equal to another one. An attribute that is set on a
+ * text is not equal to no attribute, even if it has the value that is used without it. The default
  * attributes are compared too. Giving a default the value that is used without one changes nothing,
  * which is so for a type size of 16, a scale of 1, and a baseline offset, obliqueness or language
  * of 0. Any other default is not equal to no default.

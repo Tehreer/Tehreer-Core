@@ -23,9 +23,11 @@
 #include <Tehreer/TRReplacement.h>
 #include <Tehreer/TRTypeface.h>
 
+#include <API/TRAssert.h>
 #include <API/TRBase.h>
 #include <API/TRFontFeatures.h>
 #include <Core/Allocator.h>
+#include <Core/Array.h>
 #include <Core/Once.h>
 
 #include "AttributeRegistry.h"
@@ -33,6 +35,12 @@
 #define CharacterAttributeCount     15
 #define ParagraphAttributeCount     11
 #define AttributeCount              (CharacterAttributeCount + ParagraphAttributeCount)
+
+/* Enough for the name of an attribute of the owner, whatever its index is. */
+#define CustomNameSize  32
+
+/* Keeps the types within 32 bits, and the sizes of the arrays within the address space. */
+#define CustomCountMax  (0xFFFFFFFF / 64)
 
 /* The number of attributes that have a value before the owner gives any. */
 #define InitialCount    6
@@ -46,6 +54,12 @@ typedef struct _AttributeDescription {
     SBAttributeGroup group;
     SBAttributeScope scope;
 } AttributeDescription;
+
+/* An attribute of the owner. */
+typedef struct _CustomAttribute {
+    TRCustomAttributeInfo info;
+    SBAttributeID attributeID;
+} CustomAttribute;
 
 /* The character attributes, followed by the paragraph ones, each in the order of their types. */
 static const AttributeDescription AttributeDescriptions[AttributeCount] = {
@@ -80,7 +94,32 @@ static const AttributeDescription AttributeDescriptions[AttributeCount] = {
 static AttributeRegistry GlobalAttributeRegistry;
 static SBAttributeID AttributeIDs[AttributeCount];
 
+/* Kept for the life of the process, like the registry. */
+static Array CustomAttributes;
+
 /* ---------- Attribute Values ---------- */
+
+/* Returns the description of an item of an attribute of the owner, which MUST be registered. */
+static const TRCustomAttributeInfo *GetCustomInfo(const TRAttribute *item)
+{
+    const CustomAttribute *customAttribute = ArrayGetItem(&CustomAttributes,
+        item->type - TRAttributeFirstCustom);
+
+    return &customAttribute->info;
+}
+
+/* Returns whether two values of an attribute of the owner are equal; `NULL` equals only `NULL`. */
+static SBBoolean EqualCustomValues(const TRCustomAttributeInfo *info, const void *first,
+    const void *second)
+{
+    SBBoolean isEqual = (first == second);
+
+    if (!isEqual && first && second && info->equal) {
+        isEqual = (info->equal(first, second) != TRFalse);
+    }
+
+    return isEqual;
+}
 
 static SBBoolean EqualAttributeItem(const void *firstPtr, const void *secondPtr)
 {
@@ -173,6 +212,10 @@ static SBBoolean EqualAttributeItem(const void *firstPtr, const void *secondPtr)
         case TRAttributeLineSpacing:
             isEqual = firstItem->value.lineSpacing == secondItem->value.lineSpacing;
             break;
+        default:
+            isEqual = EqualCustomValues(GetCustomInfo(firstItem), firstItem->value.custom,
+                                        secondItem->value.custom);
+            break;
         }
     }
 
@@ -189,6 +232,12 @@ static const void *RetainAttributeItem(const void *pointer)
         TRReplacementRetain(item->value.replacement);
     } else if (item->type == TRAttributeFontFeatures) {
         TRFontFeaturesRetain(item->value.fontFeatures);
+    } else if (item->type >= TRAttributeFirstCustom && item->value.custom) {
+        const TRCustomAttributeInfo *info = GetCustomInfo(item);
+
+        if (info->retain) {
+            info->retain(item->value.custom);
+        }
     }
 
     return pointer;
@@ -204,6 +253,12 @@ static void ReleaseAttributeItem(const void *pointer)
         TRReplacementRelease(item->value.replacement);
     } else if (item->type == TRAttributeFontFeatures) {
         TRFontFeaturesRelease(item->value.fontFeatures);
+    } else if (item->type >= TRAttributeFirstCustom && item->value.custom) {
+        const TRCustomAttributeInfo *info = GetCustomInfo(item);
+
+        if (info->release) {
+            info->release(item->value.custom);
+        }
     }
 }
 
@@ -215,11 +270,29 @@ static const SBAttributeValueProtocol AttributeItemProtocol = {
 
 /* ---------- Registry ---------- */
 
-static void InitializeAttributeRegistry(void)
+/* Writes a name that no other attribute has, as SheenBidi needs one for each of them. */
+static void MakeCustomName(char *name, TRUInteger index)
 {
-    SBAttributeInfo attributeInfos[AttributeCount];
-    SBAttributeRegistryRef internalRegistry;
-    unsigned int index;
+    static const char Prefix[] = "Custom";
+    TRUInteger length = sizeof(Prefix) - 1;
+
+    memcpy(name, Prefix, length);
+
+    /* The digits are in reverse order, which keeps the names apart all the same. */
+    do {
+        name[length] = (char)('0' + index % 10);
+        length += 1;
+        index /= 10;
+    } while (index > 0);
+
+    name[length] = '\0';
+}
+
+/* Describes the built-in attributes, followed by the ones of the owner. */
+static void DescribeAttributes(SBAttributeInfo *attributeInfos, char *customNames)
+{
+    TRUInteger customCount = ArrayGetCount(&CustomAttributes);
+    TRUInteger index;
 
     for (index = 0; index < AttributeCount; index++) {
         attributeInfos[index].name = AttributeDescriptions[index].name;
@@ -227,22 +300,78 @@ static void InitializeAttributeRegistry(void)
         attributeInfos[index].scope = AttributeDescriptions[index].scope;
     }
 
-    internalRegistry = SBAttributeRegistryCreate(attributeInfos, AttributeCount,
-        sizeof(TRAttribute), &AttributeItemProtocol);
+    for (index = 0; index < customCount; index++) {
+        const CustomAttribute *customAttribute = ArrayGetItem(&CustomAttributes, index);
+        SBAttributeInfo *attributeInfo = &attributeInfos[AttributeCount + index];
+        char *name = &customNames[CustomNameSize * index];
 
-    if (internalRegistry) {
-        /*
-         * Cache the IDs once so TRTypesetterSetAttribute/RemoveAttribute can route without a name
-         * lookup.
-         */
-        for (index = 0; index < AttributeCount; index++) {
-            AttributeIDs[index] = SBAttributeRegistryGetAttributeID(internalRegistry,
-                AttributeDescriptions[index].name);
-        }
+        MakeCustomName(name, index);
 
-        GlobalAttributeRegistry._registry = internalRegistry;
+        attributeInfo->name = name;
+        attributeInfo->group = (SBAttributeGroup)customAttribute->info.group;
+        attributeInfo->scope = (customAttribute->info.scope == TRAttributeScopeParagraph
+                                ? SBAttributeScopeParagraph : SBAttributeScopeCharacter);
     }
 }
+
+/*
+ * Caches the IDs once so TRTypesetterSetAttribute/RemoveAttribute can route without a name lookup.
+ */
+static void CacheAttributeIDs(SBAttributeRegistryRef registry,
+    const SBAttributeInfo *attributeInfos)
+{
+    TRUInteger customCount = ArrayGetCount(&CustomAttributes);
+    TRUInteger index;
+
+    for (index = 0; index < AttributeCount; index++) {
+        AttributeIDs[index] = SBAttributeRegistryGetAttributeID(registry,
+            attributeInfos[index].name);
+    }
+
+    for (index = 0; index < customCount; index++) {
+        CustomAttribute *customAttribute = ArrayGetItem(&CustomAttributes, index);
+
+        customAttribute->attributeID = SBAttributeRegistryGetAttributeID(registry,
+            attributeInfos[AttributeCount + index].name);
+    }
+}
+
+#define INFOS   0
+#define NAMES   1
+#define COUNT   2
+
+static void InitializeAttributeRegistry(void)
+{
+    TRUInteger customCount = ArrayGetCount(&CustomAttributes);
+    TRUInteger count = AttributeCount + customCount;
+    void *chunks[COUNT] = { NULL };
+    TRUInteger chunkSizes[COUNT];
+
+    chunkSizes[INFOS] = sizeof(SBAttributeInfo) * count;
+    chunkSizes[NAMES] = CustomNameSize * customCount;
+
+    /* The registry copies what it needs, so the descriptions are only kept until it is made. */
+    if (AllocatorAllocateChunks(chunkSizes, COUNT, chunks)) {
+        SBAttributeInfo *attributeInfos = chunks[INFOS];
+        SBAttributeRegistryRef internalRegistry;
+
+        DescribeAttributes(attributeInfos, chunks[NAMES]);
+
+        internalRegistry = SBAttributeRegistryCreate(attributeInfos, count,
+            sizeof(TRAttribute), &AttributeItemProtocol);
+
+        if (internalRegistry) {
+            CacheAttributeIDs(internalRegistry, attributeInfos);
+            GlobalAttributeRegistry._registry = internalRegistry;
+        }
+
+        AllocatorDeallocateBlock(chunks[INFOS]);
+    }
+}
+
+#undef INFOS
+#undef NAMES
+#undef COUNT
 
 static void TryLazyInitializeAttributeRegistry(void)
 {
@@ -274,6 +403,12 @@ static SBAttributeID FindAttributeID(TRAttributeType type)
 
     if (index < AttributeCount) {
         attributeID = AttributeIDs[index];
+    } else if (type >= TRAttributeFirstCustom
+            && type - TRAttributeFirstCustom < ArrayGetCount(&CustomAttributes)) {
+        const CustomAttribute *customAttribute = ArrayGetItem(&CustomAttributes,
+            type - TRAttributeFirstCustom);
+
+        attributeID = customAttribute->attributeID;
     }
 
     return attributeID;
@@ -408,6 +543,39 @@ TR_INTERNAL SBAttributeID AttributeRegistryGetAttributeID(TRAttributeType type)
     TryLazyInitializeAttributeRegistry();
 
     return FindAttributeID(type);
+}
+
+TR_INTERNAL TRBoolean AttributeRegistryRegisterCustom(const TRCustomAttributeInfo *infos,
+    TRUInteger count)
+{
+    TRBoolean isRegistered = TRFalse;
+
+    /* The count MUST NOT be zero. */
+    TRAssert(count > 0);
+
+    if (!GlobalAttributeRegistry._registry && count <= CustomCountMax) {
+        ArrayInitialize(&CustomAttributes, sizeof(CustomAttribute));
+
+        if (ArrayResize(&CustomAttributes, count)) {
+            TRUInteger index;
+
+            for (index = 0; index < count; index++) {
+                CustomAttribute *customAttribute = ArrayGetItem(&CustomAttributes, index);
+
+                customAttribute->info = infos[index];
+                customAttribute->attributeID = SBAttributeIDNone;
+            }
+
+            TryLazyInitializeAttributeRegistry();
+            isRegistered = (GlobalAttributeRegistry._registry != NULL);
+
+            if (!isRegistered) {
+                ArrayFinalize(&CustomAttributes);
+            }
+        }
+    }
+
+    return isRegistered;
 }
 
 TR_INTERNAL SBTextConfigRef AttributeRegistryCreateConfig(const TRAttribute *defaultAttributes,

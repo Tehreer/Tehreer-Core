@@ -17,6 +17,7 @@
 #ifndef _TEHREER_GLYPH_RUN_H
 #define _TEHREER_GLYPH_RUN_H
 
+#include <Tehreer/TRAttribute.h>
 #include <Tehreer/TRBase.h>
 #include <Tehreer/TRGeometry.h>
 #include <Tehreer/TRReplacement.h>
@@ -232,6 +233,21 @@ TR_PUBLIC TRBoolean TRGlyphRunGetDecorationColor(TRGlyphRunRef run, TRColor *dec
  *      The user data, or `NULL` if the text has none.
  */
 TR_PUBLIC const void *TRGlyphRunGetUserData(TRGlyphRunRef run);
+
+/**
+ * Returns the value of a registered attribute for the run, which is the one that the text sets, or
+ * else the default one of the typesetter.
+ *
+ * @param run
+ *      The glyph run.
+ * @param type
+ *      The type of the attribute, as for `TRAttributeRegisterCustom()`.
+ * @return
+ *      The value, or `NULL` if there is no attribute of the type, or the type is not that of a
+ *      registered attribute of `TRAttributeGroupPaint`. The run keeps it with the `retain`
+ *      callback, so it is valid as long as the run is.
+ */
+TR_PUBLIC const void *TRGlyphRunGetCustomValue(TRGlyphRunRef run, TRAttributeType type);
 
 /**
  * Returns the distance from the baseline to the top of the run.

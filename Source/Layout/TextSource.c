@@ -628,9 +628,11 @@ TR_INTERNAL TRUInteger TextSourceGetPaint(TextSourceRef source, TRUInteger index
     paint->backgroundColor = 0;
     paint->decorationColor = 0;
     paint->userData = NULL;
+    paint->attributes = NULL;
 
     if (sbAttributes) {
         TRAttributeListRef attributes = TRAttributeListMake(sbAttributes);
+        TRBoolean hasCustom = TRFalse;
         TRUInteger count;
         TRUInteger itemIndex;
 
@@ -639,10 +641,18 @@ TR_INTERNAL TRUInteger TextSourceGetPaint(TextSourceRef source, TRUInteger index
         count = TRAttributeListGetCount(attributes);
 
         for (itemIndex = 0; itemIndex < count; itemIndex++) {
-            ApplyAttributeToPaint(paint, TRAttributeListGetItem(attributes, itemIndex));
+            const TRAttribute *item = TRAttributeListGetItem(attributes, itemIndex);
+
+            ApplyAttributeToPaint(paint, item);
+            hasCustom = hasCustom || (item->type >= TRAttributeFirstCustom);
         }
 
-        TRAttributeListRelease(attributes);
+        /* The list retains the values, so it is kept for the run that needs them. */
+        if (hasCustom) {
+            paint->attributes = attributes;
+        } else {
+            TRAttributeListRelease(attributes);
+        }
     }
 
     return length;

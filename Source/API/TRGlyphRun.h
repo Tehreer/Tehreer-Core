@@ -17,6 +17,7 @@
 #ifndef _TEHREER_API_GLYPH_RUN_H
 #define _TEHREER_API_GLYPH_RUN_H
 
+#include <Tehreer/TRAttributeList.h>
 #include <Tehreer/TRBase.h>
 #include <Tehreer/TRGeometry.h>
 #include <Tehreer/TRGlyphRun.h>
@@ -67,6 +68,7 @@ typedef struct _TRGlyphRun {
     TRColor backgroundColor;
     TRColor decorationColor;
     const void *userData;
+    TRAttributeListRef attributes;  /* Retained for its custom values; NULL if it has none. */
 } TRGlyphRun;
 
 /* What a run is painted with. */
@@ -76,6 +78,7 @@ typedef struct _GlyphRunPaint {
     TRColor backgroundColor;
     TRColor decorationColor;
     const void *userData;
+    TRAttributeListRef attributes;  /* Owned, for its custom values; NULL if it has none. */
 } GlyphRunPaint;
 
 /*
