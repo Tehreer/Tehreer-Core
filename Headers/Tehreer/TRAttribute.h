@@ -31,38 +31,38 @@ TR_EXTERN_C_BEGIN
  */
 enum {
     /* Character attributes that the text is shaped by */
-    TRAttributeTypeface = 1,                /**< The typeface of the text. */
-    TRAttributeTypeSize = 2,                /**< The size of the em square. */
-    TRAttributeScaleX = 3,                  /**< Horizontal scale of the glyphs; 1.0 by default. */
-    TRAttributeScaleY = 4,                  /**< Vertical scale of the glyphs; 1.0 by default. */
-    TRAttributeBaselineOffset = 5,          /**< Distance to raise the text above its baseline. */
-    TRAttributeObliqueness = 6,             /**< Rightward slant of the glyphs; 0 by default. */
-    TRAttributeReplacement = 7,             /**< Content that replaces the text of the range. */
-    TRAttributeLanguage = 8,                /**< OpenType language tag of the text; see below. */
-    TRAttributeFontFeatures = 9,            /**< OpenType feature settings; see below. */
+    TRAttributeTypeface = 1,                  /**< The typeface of the text. */
+    TRAttributeTypeSize = 2,                  /**< The size of the em square. */
+    TRAttributeScaleX = 3,                    /**< Horizontal glyph scale; 1.0 by default. */
+    TRAttributeScaleY = 4,                    /**< Vertical glyph scale; 1.0 by default. */
+    TRAttributeBaselineOffset = 5,            /**< Distance to raise the text above its baseline. */
+    TRAttributeObliqueness = 6,               /**< Rightward slant per height; 0 by default. */
+    TRAttributeReplacement = 7,               /**< Content that replaces the text of the range. */
+    TRAttributeLanguage = 8,                  /**< OpenType language tag of the text; see below. */
+    TRAttributeFontFeatures = 9,              /**< OpenType feature settings; see below. */
 
     /* Character attributes that the text is painted with */
-    TRAttributeForegroundColor = 10,        /**< The color that the text is painted with. */
-    TRAttributeBackgroundColor = 11,        /**< The color that is filled behind the text. */
-    TRAttributeUnderline = 12,              /**< Whether a line is drawn below the text. */
-    TRAttributeStrikethrough = 13,          /**< Whether a line is drawn through the text. */
-    TRAttributeDecorationColor = 14,        /**< The color of the underline and strikethrough. */
+    TRAttributeForegroundColor = 10,          /**< The color that the text is painted with. */
+    TRAttributeBackgroundColor = 11,          /**< The color that is filled behind the text. */
+    TRAttributeUnderline = 12,                /**< Whether a line is drawn below the text. */
+    TRAttributeStrikethrough = 13,            /**< Whether a line is drawn through the text. */
+    TRAttributeDecorationColor = 14,          /**< The color of the underline and strikethrough. */
 
     /* Paragraph attributes */
-    TRAttributeTextAlignment = 0x80,        /**< The alignment of the lines. */
-    TRAttributeFirstLineHeadIndent = 0x81,  /**< Indent of the lines before the head indent. */
-    TRAttributeHeadIndent = 0x82,           /**< Indent of the other lines at the leading edge. */
-    TRAttributeTailIndent = 0x83,           /**< Indent at the trailing edge; see below. */
-    TRAttributeFirstIndentLineCount = 0x84, /**< Number of lines that use the first line indent. */
+    TRAttributeTextAlignment = 0x80,          /**< The alignment of the lines. */
+    TRAttributeFirstLineHeadIndent = 0x81,    /**< Indent of the lines before the head indent. */
+    TRAttributeHeadIndent = 0x82,             /**< Indent of the other lines at the leading edge. */
+    TRAttributeTailIndent = 0x83,             /**< Indent at the trailing edge; see below. */
+    TRAttributeFirstIndentLineCount = 0x84,   /**< Lines that use the first line head indent. */
     TRAttributeParagraphSpacingBefore = 0x85, /**< Space before the paragraph. */
-    TRAttributeParagraphSpacing = 0x86,     /**< Space after the paragraph. */
-    TRAttributeLineHeightMultiple = 0x87,   /**< Factor that scales the height of the lines. */
-    TRAttributeMinimumLineHeight = 0x88,    /**< Least height of a line. */
-    TRAttributeMaximumLineHeight = 0x89,    /**< Greatest height of a line. */
-    TRAttributeLineSpacing = 0x8A,          /**< Extra space added below each line. */
+    TRAttributeParagraphSpacing = 0x86,       /**< Space after the paragraph. */
+    TRAttributeLineHeightMultiple = 0x87,     /**< Factor that scales the height of the lines. */
+    TRAttributeMinimumLineHeight = 0x88,      /**< Least height of a line. */
+    TRAttributeMaximumLineHeight = 0x89,      /**< Greatest height of a line. */
+    TRAttributeLineSpacing = 0x8A,            /**< Extra space added below each line. */
 
     /* Attributes of the owner */
-    TRAttributeFirstCustom = 0x100          /**< The first of `TRAttributeRegisterCustom()`. */
+    TRAttributeFirstCustom = 0x100            /**< First type of `TRAttributeRegisterCustom()`. */
 };
 /**
  * A type to represent the type of an attribute, which is one of the `TRAttribute*` constants above,
@@ -159,7 +159,7 @@ typedef union _TRAttributeValue {
     TRFloat scaleX;                     /**< Value of `TRAttributeScaleX`. */
     TRFloat scaleY;                     /**< Value of `TRAttributeScaleY`. */
     TRFloat baselineOffset;             /**< Value of `TRAttributeBaselineOffset`. */
-    TRFloat obliqueness;                /**< Value of `TRAttributeObliqueness`: x per unit of height. */
+    TRFloat obliqueness;                /**< Value of `TRAttributeObliqueness`. */
     TRReplacementRef replacement;       /**< Value of `TRAttributeReplacement`. */
     TRTag language;                     /**< Value of `TRAttributeLanguage`. */
     TRFontFeaturesRef fontFeatures;     /**< Value of `TRAttributeFontFeatures`. */
@@ -196,9 +196,8 @@ typedef struct _TRAttribute {
  * one.
  *
  * The functions are optional, though `retain` and `release` come together: give both of them or
- * neither. None of them is given a `NULL` value, which is equal only to `NULL`.
- * They may be called from any thread, and must not use the typesetter, the line or the frame that
- * they are called for.
+ * neither. None of them is given a `NULL` value, which is equal only to `NULL`. They may be called
+ * from any thread, and must not use the typesetter, the line or the frame that they are called for.
  */
 typedef struct _TRCustomAttributeInfo {
     TRAttributeScope scope;     /**< The range that the attribute applies to. */
@@ -206,18 +205,33 @@ typedef struct _TRCustomAttributeInfo {
 
     /**
      * Returns whether two different values are equal. It must be reflexive, symmetric and
-     * transitive, and its answer for two values must not change while Core holds them. Without it,
-     * a value is equal only to itself.
+     * transitive, and its answer for two values must not change while Core holds them. It may be
+     * `NULL`, which makes a value equal only to itself.
+     *
+     * @param first
+     *      The first value, which is not `NULL`.
+     * @param second
+     *      The second value, which is not `NULL`.
+     * @return
+     *      `TRTrue` if the values are equal, `TRFalse` otherwise.
      */
     TRBoolean (*equal)(const void *first, const void *second);
 
     /**
      * Called for each reference that Core takes to a value, which can be many for one attribute.
+     * It may be `NULL`, if `release` is too.
+     *
+     * @param value
+     *      The value, which is not `NULL`.
      */
     void (*retain)(const void *value);
 
     /**
-     * Called once for each reference that was taken with `retain`, when Core drops it.
+     * Called once for each reference that was taken with `retain`, when Core drops it. It may be
+     * `NULL`, if `retain` is too.
+     *
+     * @param value
+     *      The value, which is not `NULL`.
      */
     void (*release)(const void *value);
 } TRCustomAttributeInfo;

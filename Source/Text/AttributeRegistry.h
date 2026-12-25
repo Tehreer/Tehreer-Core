@@ -41,48 +41,48 @@ typedef struct _AttributeRegistry {
     SBAttributeRegistryRef _registry;
 } AttributeRegistry, *AttributeRegistryRef;
 
-/**
+/*
  * Returns the SheenBidi attribute ID registered for the given Tehreer attribute type, creating the
  * process-wide attribute registry on first use. Returns `SBAttributeIDNone` for an unknown type.
  */
 TR_INTERNAL SBAttributeID AttributeRegistryGetAttributeID(TRAttributeType type);
 
-/**
+/*
  * Returns whether the attribute holds a value that can be kept, which only a `NULL` typeface,
  * replacement or set of font features does not. A `NULL` value of a registered attribute is one.
  */
 TR_INTERNAL TRBoolean AttributeRegistryHasValue(const TRAttribute *attribute);
 
-/**
+/*
  * An extension of `SBAttributeList` for the lists of texts that use the registry, whose values are
  * attributes of Core. Returns the attribute at the index, which MUST be less than the count.
  */
 TR_INTERNAL const TRAttribute *SBAttributeListGetTRAttribute(SBAttributeListRef sbList,
     TRUInteger index);
 
-/**
+/*
  * Retains the value of an attribute of the registry, as a text does for the one that it keeps.
  */
 TR_INTERNAL void AttributeRegistryRetainValue(const TRAttribute *attribute);
 
-/**
+/*
  * Releases what `AttributeRegistryRetainValue()` retained.
  */
 TR_INTERNAL void AttributeRegistryReleaseValue(const TRAttribute *attribute);
 
-/**
+/*
  * Returns whether the owner registered any attribute.
  */
 TR_INTERNAL TRBoolean AttributeRegistryHasCustom(void);
 
-/**
+/*
  * Returns whether the attribute is a registered one that has a single value over any glyph run,
  * which is one of a paragraph, or one of the shaping or the paint group as a change of it ends a
  * run. The type MUST be that of an attribute of the registry.
  */
 TR_INTERNAL TRBoolean AttributeRegistryIsUniformInRun(const TRAttribute *attribute);
 
-/**
+/*
  * Adds the attributes of the owner to the process-wide attribute registry, creating it with them.
  * The count MUST NOT be zero, and the descriptions MUST be valid. Returns `TRFalse` if the
  * registry already exists, or on failure, which leaves the registry to be created on first use. It
@@ -91,7 +91,7 @@ TR_INTERNAL TRBoolean AttributeRegistryIsUniformInRun(const TRAttribute *attribu
 TR_INTERNAL TRBoolean AttributeRegistryRegisterCustom(const TRCustomAttributeInfo *infos,
     TRUInteger count);
 
-/**
+/*
  * Creates a text config that uses the process-wide attribute registry, creating the registry on
  * first use. The defaults of the config are the initial values of the built-in attributes, with
  * the given attributes over them: the last one of a type wins, a `NULL` typeface, replacement or

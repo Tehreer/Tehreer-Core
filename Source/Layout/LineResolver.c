@@ -119,8 +119,10 @@ static TRUInteger AppendReplacementRun(TextSourceRef source, RunList *list,
     sizedRun = TextRunCreateForLayoutWidth(run->textRun, layoutWidth);
 
     if (sizedRun) {
-        RunListInsert(list, insertIndex,
-            TRGlyphRunCreate(sizedRun, run->paragraph.start, start, end, &paint));
+        TRGlyphRun *glyphRun = TRGlyphRunCreate(sizedRun, run->paragraph.start, start, end,
+            &paint);
+
+        RunListInsert(list, insertIndex, glyphRun);
         TextRunRelease(sizedRun);
     } else {
         list->hasFailed = TRTrue;
@@ -147,6 +149,7 @@ static TRUInteger AppendPaintedRuns(TextSourceRef source, RunList *list,
         GlyphRunPaint paint;
         TRUInteger spanLength;
         TRUInteger spanEnd;
+        TRGlyphRun *glyphRun;
 
         spanLength = TextSourceGetPaint(source, spanStart, queryList, &paint);
         spanEnd = spanStart + spanLength;
@@ -155,8 +158,9 @@ static TRUInteger AppendPaintedRuns(TextSourceRef source, RunList *list,
             spanEnd = end;
         }
 
-        RunListInsert(list, insertIndex,
-            TRGlyphRunCreate(run->textRun, run->paragraph.start, spanStart, spanEnd, &paint));
+        glyphRun = TRGlyphRunCreate(run->textRun, run->paragraph.start, spanStart, spanEnd,
+            &paint);
+        RunListInsert(list, insertIndex, glyphRun);
         ReleasePaint(&paint);
 
         if (isForwardRun) {

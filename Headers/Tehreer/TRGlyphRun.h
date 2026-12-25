@@ -157,11 +157,11 @@ TR_PUBLIC TRFloat TRGlyphRunGetScaleX(TRGlyphRunRef run);
 TR_PUBLIC TRFloat TRGlyphRunGetScaleY(TRGlyphRunRef run);
 
 /**
- * Returns the obliqueness of the run: the distance that a point of its glyphs moves to the right for
- * each unit that it is above the baseline. The offsets of the glyphs already account for it, and
- * `TRGlyphRunDraw()` slants the glyphs by it. A caller that renders the glyphs on its own adds it
- * to the obliqueness of its renderer, as given to `TRRendererSetObliqueness()`. It does not slant
- * the images of a font that has only bitmap strikes.
+ * Returns the obliqueness of the run: the distance that a point of its glyphs moves to the right
+ * for each unit that it is above the baseline. The offsets of the glyphs already account for it,
+ * and `TRGlyphRunDraw()` slants the glyphs by it. A caller that renders the glyphs on its own adds
+ * it to the obliqueness of its renderer, as given to `TRRendererSetObliqueness()`. It does not
+ * slant the images of a font that has only bitmap strikes.
  *
  * @param run
  *      The glyph run.
@@ -252,8 +252,9 @@ TR_PUBLIC TRBoolean TRGlyphRunGetDecorationColor(TRGlyphRunRef run, TRColor *dec
  * @param run
  *      The glyph run.
  * @return
- *      The attributes, or `NULL` if the run has none. The list is not retained for the caller, and
- *      stays valid as long as the run is. It keeps its values with the `retain` callbacks.
+ *      The attributes, or `NULL` if the run has none or if there was no memory for the list when
+ *      the run was made. The list is not retained for the caller, and stays valid as long as the
+ *      run is alive. It retains its values with their `retain` callbacks.
  */
 TR_PUBLIC TRAttributeListRef TRGlyphRunGetAttributes(TRGlyphRunRef run);
 

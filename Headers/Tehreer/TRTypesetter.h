@@ -122,12 +122,12 @@ typedef struct _TRTypesetter *TRMutableTypesetterRef;
  *      String encoding (UTF-8, UTF-16, or UTF-32).
  * @param defaultAttributes
  *      Attributes to use where the text has none, or `NULL`. Any attribute can be given, including
- *      the registered ones, and the last one of a type wins. A `NULL` typeface, replacement or set
- *      of font features stands for none, and a negative type size is taken as zero. They are
- *      copied, and the typesetter retains what they hold. `TRTypesetterCopyAttributes()` does not
- *      report them, but the queries of the SheenBidi text do (see `Tehreer/TRSheenBidi.h`). A
- *      truncation token is painted with them too, though it is only shaped with the typeface and
- *      size of the text that it stands for.
+ *      the registered ones; the last one of a type wins, and one of an unknown type is ignored. A
+ *      `NULL` typeface, replacement or set of font features stands for none, and a negative type
+ *      size is taken as zero. They are copied, and the typesetter retains what they hold.
+ *      `TRTypesetterCopyAttributes()` does not report them, but the queries of the SheenBidi text
+ *      do (see `Tehreer/TRSheenBidi.h`). A truncation token is painted with them too, though it is
+ *      only shaped with the typeface and size of the text that it stands for.
  * @param defaultAttributeCount
  *      Number of default attributes.
  * @return
@@ -510,7 +510,8 @@ TR_PUBLIC TRComposedLineRef TRTypesetterCreateSimpleLine(TRTypesetterRef typeset
 
 /**
  * Creates a line that is made of a token, such as an ellipsis, to show where text was cut out of
- * a line. It is shaped like the text at the place of the truncation.
+ * a line. It is shaped with the typeface and type size of the text at the place of the truncation,
+ * and painted with the default attributes of the typesetter.
  *
  * @param typesetter
  *      The typesetter.
@@ -640,8 +641,8 @@ TR_PUBLIC TRRange TRTypesetterGetBoundaryRange(TRTypesetterRef typesetter, TRUIn
  * attributes at every code unit and equal default attributes. The code units are compared as they
  * are stored, without any Unicode normalization.
  *
- * Typefaces and replacements are compared by pointer, so a font that is loaded twice
- * gives typefaces that are not equal. Font features are compared by their settings, the values of
+ * Typefaces and replacements are compared by pointer, so a font that is loaded twice gives
+ * typefaces that are not equal. Font features are compared by their settings, the values of
  * registered attributes by their `equal` callback (see `TRAttributeRegisterCustom()`), and the
  * other values with `==`, so a NaN value that is set on a text is not equal to another one, not
  * even to that of a copy. An attribute that is set on a text is not equal to no attribute, even if

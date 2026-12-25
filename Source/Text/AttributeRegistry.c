@@ -101,8 +101,13 @@ static Array CustomAttributes;
 /* Returns the description of an item of an attribute of the owner, which MUST be registered. */
 static const TRCustomAttributeInfo *GetCustomInfo(const TRAttribute *item)
 {
-    const CustomAttribute *customAttribute = ArrayGetItem(&CustomAttributes,
-        item->type - TRAttributeFirstCustom);
+    TRUInteger index = item->type - TRAttributeFirstCustom;
+    const CustomAttribute *customAttribute;
+
+    /* The attribute MUST be a registered one. */
+    TRAssert(index < ArrayGetCount(&CustomAttributes));
+
+    customAttribute = ArrayGetItem(&CustomAttributes, index);
 
     return &customAttribute->info;
 }
@@ -417,7 +422,7 @@ static TRUInteger GetBuiltInIndex(TRAttributeType type)
     return index;
 }
 
-/* Returns the ID of the attribute of a type, which the registry MUST have been made before. */
+/* Returns the ID of the attribute of a type, or `SBAttributeIDNone` if the registry has none. */
 static SBAttributeID FindAttributeID(TRAttributeType type)
 {
     SBAttributeID attributeID = SBAttributeIDNone;

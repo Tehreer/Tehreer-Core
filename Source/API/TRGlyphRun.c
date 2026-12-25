@@ -344,10 +344,12 @@ static void PlanGlyphClips(TRGlyphRunRef glyphRun, TRRendererRef renderer, TRPoi
     TRFloat startCut = TRRendererRoundPixel((baseline.x + extent.startCut) * scale);
     TRFloat endCut = TRRendererRoundPixel((baseline.x + extent.endCut) * scale);
     TRBoolean isStartAtLeft = (extent.startCut <= extent.endCut);
-
     /* The run lies from its start toward its end, so the free side of a cut is the other one. */
-    clips->startClip = MakeClipRect(startCut, (isStartAtLeft ? farRight : farLeft), top, bottom);
-    clips->endClip = MakeClipRect(endCut, (isStartAtLeft ? farLeft : farRight), top, bottom);
+    TRFloat startFreeSide = (isStartAtLeft ? farRight : farLeft);
+    TRFloat endFreeSide = (isStartAtLeft ? farLeft : farRight);
+
+    clips->startClip = MakeClipRect(startCut, startFreeSide, top, bottom);
+    clips->endClip = MakeClipRect(endCut, endFreeSide, top, bottom);
     clips->bothClip = IntersectClipRects(clips->startClip, clips->endClip);
 }
 

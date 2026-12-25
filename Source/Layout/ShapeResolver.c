@@ -136,6 +136,7 @@ static TextRunRef ShapeIntrinsicRun(ResolverContext *context, const UniformRun *
     TRBoolean isRTL = (run->level & 1) == 1;
     TRBoolean isBackward = (isRTL && direction == TRWritingDirectionLeftToRight)
                         || (!isRTL && direction == TRWritingDirectionRightToLeft);
+    TRShapingOrder shapingOrder = (isBackward ? TRShapingOrderBackward : TRShapingOrderForward);
     TRShapingResultRef shapingResult = NULL;
 
     TRShapingEngineSetTypeface(context->engine, style->typeface);
@@ -143,8 +144,7 @@ static TextRunRef ShapeIntrinsicRun(ResolverContext *context, const UniformRun *
     TRShapingEngineSetScriptTag(context->engine, scriptTag);
     TRShapingEngineSetLanguageTag(context->engine, languageTag);
     TRShapingEngineSetWritingDirection(context->engine, direction);
-    TRShapingEngineSetShapingOrder(context->engine,
-        isBackward ? TRShapingOrderBackward : TRShapingOrderForward);
+    TRShapingEngineSetShapingOrder(context->engine, shapingOrder);
 
     if (SetupFeatures(context->engine, style)) {
         shapingResult = TRShapingEngineCreateShapingResult(context->engine,
@@ -322,8 +322,9 @@ static void ShapeParagraph(ShapedParagraph *paragraph, SBTextRef sbText, TRUInte
 TR_INTERNAL const void *ShapeResolverProvideParagraph(SBTextRef sbText, SBUInteger index,
     SBUInteger length, void *context)
 {
-    ShapedParagraph *paragraph = ShapedParagraphCreate(GetParagraphCodeUnits(sbText, index), length,
-        SBTextGetEncoding(sbText));
+    const TRUInt8 *codeUnits = GetParagraphCodeUnits(sbText, index);
+    TRStringEncoding encoding = SBTextGetEncoding(sbText);
+    ShapedParagraph *paragraph = ShapedParagraphCreate(codeUnits, length, encoding);
 
     /* The text has all that shaping needs. */
     (void)context;

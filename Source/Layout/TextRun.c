@@ -169,8 +169,9 @@ TR_INTERNAL TextRunRef TextRunCreateIntrinsic(TRUInteger codeUnitStart, TRUInteg
         textRun->leading = (TRFloat)TRTypefaceGetLeading(typeface) * sizeScale;
 
         if (glyphCount > 0) {
-            memcpy(textRun->glyphIDs, TRShapingResultGetGlyphIDsPtr(shapingResult),
-                sizeof(TRGlyphID) * glyphCount);
+            const TRGlyphID *glyphIDs = TRShapingResultGetGlyphIDsPtr(shapingResult);
+
+            memcpy(textRun->glyphIDs, glyphIDs, sizeof(TRGlyphID) * glyphCount);
         }
 
         for (index = 0; index < glyphCount; index++) {
@@ -184,7 +185,9 @@ TR_INTERNAL TextRunRef TextRunCreateIntrinsic(TRUInteger codeUnitStart, TRUInteg
         }
 
         if (codeUnitEnd > codeUnitStart) {
-            memcpy(textRun->clusterMap, TRShapingResultGetClusterMapPtr(shapingResult),
+            const TRUInteger *clusterMap = TRShapingResultGetClusterMapPtr(shapingResult);
+
+            memcpy(textRun->clusterMap, clusterMap,
                 sizeof(TRUInteger) * (codeUnitEnd - codeUnitStart));
         }
 
