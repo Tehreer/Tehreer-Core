@@ -32,7 +32,7 @@ typedef struct _TRRenderer {
     TRFloat typeSize;
     TRFloat scaleX;
     TRFloat scaleY;
-    TRFloat skewX;
+    TRFloat obliqueness;
     TRFloat renderScale;
     TRWritingDirection writingDirection;
     TRColor foregroundColor;

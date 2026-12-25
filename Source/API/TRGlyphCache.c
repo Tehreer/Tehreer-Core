@@ -61,7 +61,7 @@ typedef struct _CacheKey {
     TRTypefaceRef typeface;
     TRInt32 pixelWidth;
     TRInt32 pixelHeight;
-    TRInt32 skewX;
+    TRInt32 obliqueness;
     TRUInt32 glyphID;
     TRUInt32 foregroundColor;
     GlyphStrokeKey stroke;
@@ -103,7 +103,7 @@ static TRUInt32 HashKey(const CacheKey *key)
     values[1] = (TRUInt32)((TRUInteger)key->typeface >> 4);
     values[2] = (TRUInt32)key->pixelWidth;
     values[3] = (TRUInt32)key->pixelHeight;
-    values[4] = (TRUInt32)key->skewX;
+    values[4] = (TRUInt32)key->obliqueness;
     values[5] = key->glyphID;
     values[6] = key->foregroundColor;
     values[7] = (TRUInt32)key->stroke.lineRadius;
@@ -124,7 +124,7 @@ static TRBoolean EqualKeys(const CacheKey *first, const CacheKey *second)
         && first->typeface == second->typeface
         && first->pixelWidth == second->pixelWidth
         && first->pixelHeight == second->pixelHeight
-        && first->skewX == second->skewX
+        && first->obliqueness == second->obliqueness
         && first->glyphID == second->glyphID
         && first->foregroundColor == second->foregroundColor
         && first->stroke.lineRadius == second->stroke.lineRadius
@@ -141,7 +141,7 @@ static void SetupKey(CacheKey *key, TRUInt32 kind, const GlyphDataKey *dataKey, 
     key->typeface = dataKey->typeface;
     key->pixelWidth = dataKey->pixelWidth;
     key->pixelHeight = dataKey->pixelHeight;
-    key->skewX = dataKey->skewX;
+    key->obliqueness = dataKey->obliqueness;
     key->glyphID = glyphID;
 }
 
@@ -364,7 +364,7 @@ static void SetupGlyphFontParams(const GlyphDataKey *key, FontParams *fontParams
     fontParams->pixelWidth = key->pixelWidth;
     fontParams->pixelHeight = key->pixelHeight;
     fontParams->transform.xx = 0x10000;
-    fontParams->transform.xy = -(FT_Fixed)key->skewX;
+    fontParams->transform.xy = (FT_Fixed)key->obliqueness;
     fontParams->transform.yx = 0;
     fontParams->transform.yy = 0x10000;
 }

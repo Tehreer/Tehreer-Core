@@ -44,7 +44,7 @@ typedef struct _RendererState {
     TRFloat typeSize;
     TRFloat scaleX;
     TRFloat scaleY;
-    TRFloat skewX;
+    TRFloat obliqueness;
     TRWritingDirection writingDirection;
     TRColor foregroundColor;
 } RendererState;
@@ -195,7 +195,7 @@ static void SaveRendererState(TRRendererRef renderer, RendererState *state)
     state->typeSize = renderer->typeSize;
     state->scaleX = renderer->scaleX;
     state->scaleY = renderer->scaleY;
-    state->skewX = renderer->skewX;
+    state->obliqueness = renderer->obliqueness;
     state->writingDirection = renderer->writingDirection;
     state->foregroundColor = renderer->foregroundColor;
 
@@ -204,19 +204,16 @@ static void SaveRendererState(TRRendererRef renderer, RendererState *state)
     }
 }
 
-/*
- * A positive skew of a renderer leans to the left, while the obliqueness of a run leans to the right
- * and is added to what the renderer has. Applying a run twice adds it twice.
- */
+/* The obliqueness of the run is added to that of the renderer, so a second call adds it again. */
 static void ApplyRunToRenderer(TRRendererRef renderer, TextRunRef textRun)
 {
-    TRFloat skewX = TRRendererGetSkewX(renderer) - textRun->obliqueness;
+    TRFloat obliqueness = TRRendererGetObliqueness(renderer) + textRun->obliqueness;
 
     TRRendererSetTypeface(renderer, textRun->typeface);
     TRRendererSetTypeSize(renderer, textRun->typeSize);
     TRRendererSetScaleX(renderer, textRun->scaleX);
     TRRendererSetScaleY(renderer, textRun->scaleY);
-    TRRendererSetSkewX(renderer, skewX);
+    TRRendererSetObliqueness(renderer, obliqueness);
     TRRendererSetWritingDirection(renderer, textRun->writingDirection);
 }
 
@@ -226,7 +223,7 @@ static void RestoreRendererState(TRRendererRef renderer, const RendererState *st
     TRRendererSetTypeSize(renderer, state->typeSize);
     TRRendererSetScaleX(renderer, state->scaleX);
     TRRendererSetScaleY(renderer, state->scaleY);
-    TRRendererSetSkewX(renderer, state->skewX);
+    TRRendererSetObliqueness(renderer, state->obliqueness);
     TRRendererSetWritingDirection(renderer, state->writingDirection);
     TRRendererSetForegroundColor(renderer, state->foregroundColor);
 

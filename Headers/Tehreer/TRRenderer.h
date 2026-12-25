@@ -111,10 +111,10 @@ typedef void (*TRGlyphPlacementFunc)(void *userData, TRUInteger glyphIndex, TRGl
 typedef struct _TRRenderer *TRRendererRef;
 
 /**
- * Creates a renderer that uses the default glyph cache. It has a type size of 16, no scaling, no
- * skew, a render scale of 1, left to right direction, an opaque black foreground color, and a
- * stroke whose radius is 0.5 with butt caps, round joins and a miter limit of 1, drawn in opaque
- * black. It fills glyphs when drawing, and has no draw callbacks. The typeface has to be set
+ * Creates a renderer that uses the default glyph cache. It has a type size of 16, no scaling, an
+ * obliqueness of 0, a render scale of 1, left to right direction, an opaque black foreground color,
+ * and a stroke whose radius is 0.5 with butt caps, round joins and a miter limit of 1, drawn in
+ * opaque black. It fills glyphs when drawing, and has no draw callbacks. The typeface has to be set
  * before using it.
  *
  * @return
@@ -226,26 +226,28 @@ TR_PUBLIC TRFloat TRRendererGetScaleY(TRRendererRef renderer);
 TR_PUBLIC void TRRendererSetScaleY(TRRendererRef renderer, TRFloat scaleY);
 
 /**
- * Returns the horizontal skew of the glyphs.
+ * Returns the obliqueness of the glyphs: the distance that a point moves to the right for each unit
+ * that it is above the baseline.
  *
  * @param renderer
  *      The renderer.
  * @return
- *      The horizontal skew.
+ *      The obliqueness, which is 0 for upright glyphs.
  */
-TR_PUBLIC TRFloat TRRendererGetSkewX(TRRendererRef renderer);
+TR_PUBLIC TRFloat TRRendererGetObliqueness(TRRendererRef renderer);
 
 /**
- * Sets the horizontal skew of the glyphs: the distance that a point moves to the left for each unit
- * that it is above the baseline. Text that leans to the right, as italic text does, has a negative
- * skew. The default is 0. It does not apply to the images of a font that has only bitmap strikes.
+ * Sets the obliqueness of the glyphs: the distance that a point moves to the right for each unit
+ * that it is above the baseline. A positive value leans to the right, as italic text does, and a
+ * negative one to the left. The default is 0. It does not apply to the images of a font that has
+ * only bitmap strikes.
  *
  * @param renderer
  *      The renderer.
- * @param skewX
- *      The horizontal skew.
+ * @param obliqueness
+ *      The obliqueness, which is 0 for upright glyphs.
  */
-TR_PUBLIC void TRRendererSetSkewX(TRRendererRef renderer, TRFloat skewX);
+TR_PUBLIC void TRRendererSetObliqueness(TRRendererRef renderer, TRFloat obliqueness);
 
 /**
  * Returns the number of pixels in a unit of the user space.

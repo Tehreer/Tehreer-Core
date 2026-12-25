@@ -189,10 +189,10 @@ void GlyphCacheTests::testKeysDistinguishSettings() {
     assert(taller != nullptr && taller != base && taller != wider);
     TRRendererSetScaleY(renderer, 1.0f);
 
-    TRRendererSetSkewX(renderer, 0.25f);
-    TRGlyphImageRef skewed = peek(renderer, GlyphA);
-    assert(skewed != nullptr && skewed != base && skewed != taller);
-    TRRendererSetSkewX(renderer, 0.0f);
+    TRRendererSetObliqueness(renderer, 0.25f);
+    TRGlyphImageRef slanted = peek(renderer, GlyphA);
+    assert(slanted != nullptr && slanted != base && slanted != taller);
+    TRRendererSetObliqueness(renderer, 0.0f);
 
     TRRendererSetTypeface(renderer, blackFace);
     TRGlyphImageRef heavy = peek(renderer, GlyphA);

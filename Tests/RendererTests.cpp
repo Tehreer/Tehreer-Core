@@ -91,7 +91,7 @@ void RendererTests::run() {
     testSettersRetain();
     testImages();
     testRenderScale();
-    testScalesAndSkew();
+    testScalesAndObliqueness();
     testIsRenderable();
     testGlyphBoundingBox();
     testPlacementsLeftToRight();
@@ -164,7 +164,7 @@ void RendererTests::testDefaults() {
     assert(renderer->typeface == nullptr);
     assert(renderer->typeSize == 16.0f);
     assert(renderer->scaleX == 1.0f && renderer->scaleY == 1.0f);
-    assert(renderer->skewX == 0.0f);
+    assert(renderer->obliqueness == 0.0f);
     assert(renderer->renderScale == 1.0f);
     assert(renderer->writingDirection == TRWritingDirectionLeftToRight);
     assert(renderer->foregroundColor == TRColorMake(0xFF, 0, 0, 0));
@@ -189,7 +189,7 @@ void RendererTests::testDefaults() {
     TRRendererSetTypeSize(renderer, 20.0f);
     TRRendererSetScaleX(renderer, 2.0f);
     TRRendererSetScaleY(renderer, 3.0f);
-    TRRendererSetSkewX(renderer, 0.5f);
+    TRRendererSetObliqueness(renderer, 0.5f);
     TRRendererSetRenderScale(renderer, 4.0f);
     TRRendererSetWritingDirection(renderer, TRWritingDirectionRightToLeft);
     TRRendererSetForegroundColor(renderer, 0x12345678);
@@ -211,7 +211,7 @@ void RendererTests::testDefaults() {
 
     assert(renderer->typeSize == 20.0f);
     assert(renderer->scaleX == 2.0f && renderer->scaleY == 3.0f);
-    assert(renderer->skewX == 0.5f);
+    assert(renderer->obliqueness == 0.5f);
     assert(renderer->renderScale == 4.0f);
     assert(renderer->writingDirection == TRWritingDirectionRightToLeft);
     assert(renderer->foregroundColor == 0x12345678);
@@ -362,7 +362,7 @@ void RendererTests::testRenderScale() {
     }
 }
 
-void RendererTests::testScalesAndSkew() {
+void RendererTests::testScalesAndObliqueness() {
     Fixture f;
 
     TRGlyphImageRef base = TRRendererCreateGlyphImage(f.renderer, GlyphA);
@@ -379,12 +379,22 @@ void RendererTests::testScalesAndSkew() {
     assert(TRGlyphImageGetWidth(tall) == TRGlyphImageGetWidth(base));
     TRRendererSetScaleY(f.renderer, 1.0f);
 
-    /* A positive skew moves the top of a glyph to the left, which makes its image wider. */
-    TRRendererSetSkewX(f.renderer, 0.25f);
-    TRGlyphImageRef skewed = TRRendererCreateGlyphImage(f.renderer, GlyphA);
-    assertSize(skewed, -2, 17, 18, 17);
+    /*
+     * A positive obliqueness leans to the right, so the image reaches further right than the upright
+     * one. A negative one leans to the left.
+     */
+    TRRendererSetObliqueness(f.renderer, 0.25f);
+    TRGlyphImageRef rightward = TRRendererCreateGlyphImage(f.renderer, GlyphA);
+    assert(TRGlyphImageGetLeft(rightward) + static_cast<int>(TRGlyphImageGetWidth(rightward))
+        > TRGlyphImageGetLeft(base) + static_cast<int>(TRGlyphImageGetWidth(base)));
+    assertSize(rightward, 2, 17, 17, 17);
 
-    for (TRGlyphImageRef image : { base, wide, tall, skewed }) {
+    TRRendererSetObliqueness(f.renderer, -0.25f);
+    TRGlyphImageRef leftward = TRRendererCreateGlyphImage(f.renderer, GlyphA);
+    assert(TRGlyphImageGetLeft(leftward) < TRGlyphImageGetLeft(base));
+    assertSize(leftward, -2, 17, 18, 17);
+
+    for (TRGlyphImageRef image : { base, wide, tall, rightward, leftward }) {
         TRGlyphImageRelease(image);
     }
 }

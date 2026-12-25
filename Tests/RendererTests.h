@@ -31,7 +31,7 @@ private:
     void testSettersRetain();
     void testImages();
     void testRenderScale();
-    void testScalesAndSkew();
+    void testScalesAndObliqueness();
     void testIsRenderable();
     void testGlyphBoundingBox();
     void testPlacementsLeftToRight();

@@ -47,13 +47,13 @@ typedef struct _TRGlyphCache {
 
 /*
  * What decides the shape of a glyph: the typeface, the size in pixels in 26.6 format, and the
- * horizontal skew in 16.16 format.
+ * obliqueness in 16.16 format.
  */
 typedef struct _GlyphDataKey {
     TRTypefaceRef typeface;
     TRInt32 pixelWidth;
     TRInt32 pixelHeight;
-    TRInt32 skewX;
+    TRInt32 obliqueness;
 } GlyphDataKey;
 
 /*

@@ -90,7 +90,7 @@ static void SetupDataKey(const TRRenderer *renderer, GlyphDataKey *key, TRFloat 
     key->typeface = renderer->typeface;
     key->pixelWidth = ToPixelSize(renderer, renderer->scaleX);
     key->pixelHeight = ToPixelSize(renderer, renderer->scaleY);
-    key->skewX = NumberToFixed(renderer->skewX, 65536.0f);
+    key->obliqueness = NumberToFixed(renderer->obliqueness, 65536.0f);
 
     *scaleX = 1.0f;
     *scaleY = 1.0f;
@@ -108,7 +108,7 @@ static void SetupDataKey(const TRRenderer *renderer, GlyphDataKey *key, TRFloat 
 
             key->pixelWidth = strikeWidth;
             key->pixelHeight = strikeHeight;
-            key->skewX = 0;
+            key->obliqueness = 0;
         }
     }
 }
@@ -213,7 +213,7 @@ TRRendererRef TRRendererCreate(void)
         renderer->typeSize = 16.0f;
         renderer->scaleX = 1.0f;
         renderer->scaleY = 1.0f;
-        renderer->skewX = 0.0f;
+        renderer->obliqueness = 0.0f;
         renderer->renderScale = 1.0f;
         renderer->writingDirection = TRWritingDirectionLeftToRight;
         renderer->foregroundColor = TRColorMake(0xFF, 0x00, 0x00, 0x00);
@@ -300,14 +300,14 @@ void TRRendererSetScaleY(TRRendererRef renderer, TRFloat scaleY)
     renderer->scaleY = scaleY;
 }
 
-TRFloat TRRendererGetSkewX(TRRendererRef renderer)
+TRFloat TRRendererGetObliqueness(TRRendererRef renderer)
 {
-    return renderer->skewX;
+    return renderer->obliqueness;
 }
 
-void TRRendererSetSkewX(TRRendererRef renderer, TRFloat skewX)
+void TRRendererSetObliqueness(TRRendererRef renderer, TRFloat obliqueness)
 {
-    renderer->skewX = skewX;
+    renderer->obliqueness = obliqueness;
 }
 
 TRFloat TRRendererGetRenderScale(TRRendererRef renderer)

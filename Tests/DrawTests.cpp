@@ -482,18 +482,18 @@ void DrawTests::testObliqueness() {
     TRRect slanted = TRGlyphRunComputeInkBox(obliqueRun, renderer);
     assert(slanted.size.width > plain.size.width);
     assert(slanted.origin.x + slanted.size.width > plain.origin.x + plain.size.width);
-    assert(TRRendererGetSkewX(renderer) == 0.0f);
+    assert(TRRendererGetObliqueness(renderer) == 0.0f);
 
-    /* A positive obliqueness leans the way that a negative skew of a renderer does. */
-    TRRendererSetSkewX(renderer, -0.5f);
-    TRRect skewed = TRGlyphRunComputeInkBox(uprightRun, renderer);
-    assert(skewed.origin.x == slanted.origin.x && skewed.size.width == slanted.size.width);
+    /* A renderer slants as a run does that has the same obliqueness. */
+    TRRendererSetObliqueness(renderer, 0.5f);
+    TRRect byRenderer = TRGlyphRunComputeInkBox(uprightRun, renderer);
+    assert(byRenderer.origin.x == slanted.origin.x && byRenderer.size.width == slanted.size.width);
 
-    /* The obliqueness is added to the skew of the renderer, which is left as it was. */
-    TRRendererSetSkewX(renderer, 0.5f);
+    /* The obliqueness of a run is added to that of the renderer, which is left as it was. */
+    TRRendererSetObliqueness(renderer, -0.5f);
     TRRect cancelled = TRGlyphRunComputeInkBox(obliqueRun, renderer);
     assert(cancelled.origin.x == plain.origin.x && cancelled.size.width == plain.size.width);
-    assert(TRRendererGetSkewX(renderer) == 0.5f);
+    assert(TRRendererGetObliqueness(renderer) == -0.5f);
 
     TRRect lineBox = TRComposedLineComputeInkBox(oblique, renderer);
     assert(lineBox.size.width == plain.size.width);
@@ -508,7 +508,7 @@ void DrawTests::testObliqueness() {
     TRGlyphRunDraw(obliqueRun, obliqueRenderer, origin);
     assert(first.ops.size() == second.ops.size() && !first.ops.empty());
     assert(second.ops[0].width > first.ops[0].width);
-    assert(TRRendererGetSkewX(obliqueRenderer) == 0.0f);
+    assert(TRRendererGetObliqueness(obliqueRenderer) == 0.0f);
     TRRendererRelease(obliqueRenderer);
     TRRendererRelease(uprightRenderer);
 
