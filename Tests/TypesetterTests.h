@@ -37,6 +37,7 @@ private:
     void testParagraphs();
     void testRightToLeftParagraph();
     void testReplacementRuns();
+    void testReplacementsSpanChanges();
     void testBlockReplacements();
     void testTextIsCopied();
     void testFindRunsAndParagraphs();
@@ -59,6 +60,9 @@ private:
     void testEqualityOfDefaults();
     void testDefaultsInSheenBidiText();
     void testEqualityAcrossEdits();
+    void testNullObjectValues();
+    void testEqualityOfEditedTexts();
+    void testRetainCounts();
 };
 
 }

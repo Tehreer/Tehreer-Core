@@ -45,7 +45,8 @@ typedef TRUInt32 TRVerticalAlignment;
  * thread safe; each thread uses its own, and the frames that it makes are independent of it.
  *
  * The paragraphs take their alignment, indents, spacing and line heights from the paragraph
- * attributes of the text. The alignment of a paragraph that has none is the one of the resolver.
+ * attributes of the text, and from the default ones of the typesetter where the text has none. The
+ * alignment of a paragraph that has none from either is the one of the resolver.
  */
 typedef struct _TRFrameResolver *TRFrameResolverRef;
 
@@ -147,7 +148,8 @@ TR_PUBLIC TRBoolean TRFrameResolverGetFitsVertically(TRFrameResolverRef resolver
 TR_PUBLIC void TRFrameResolverSetFitsVertically(TRFrameResolverRef resolver, TRBoolean fits);
 
 /**
- * Returns the alignment of the lines of the paragraphs that do not have their own.
+ * Returns the alignment of the lines of the paragraphs that do not have their own. A default
+ * `TRAttributeTextAlignment` of the typesetter counts as the own one of a paragraph.
  *
  * @param resolver
  *      The resolver.
@@ -157,9 +159,10 @@ TR_PUBLIC void TRFrameResolverSetFitsVertically(TRFrameResolverRef resolver, TRB
 TR_PUBLIC TRTextAlignment TRFrameResolverGetTextAlignment(TRFrameResolverRef resolver);
 
 /**
- * Sets the alignment of the lines of the paragraphs that do not have their own. The default is
- * `TRTextAlignmentLeading`. A value that is not one of the `TRTextAlignment*` constants aligns the
- * lines to the left.
+ * Sets the alignment of the lines of the paragraphs that do not have their own. A default
+ * `TRAttributeTextAlignment` of the typesetter counts as the own one of a paragraph. The default
+ * is `TRTextAlignmentLeading`. A value that is not one of the `TRTextAlignment*` constants aligns
+ * the lines to the left.
  *
  * @param resolver
  *      The resolver.

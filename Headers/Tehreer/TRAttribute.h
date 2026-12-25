@@ -89,6 +89,9 @@ typedef TRUInt8 TRAttributeScope;
 /**
  * What an attribute is about. The owner of registered attributes can use any other number for a
  * group of its own, which tells them apart in the queries of SheenBidi on the text.
+ *
+ * The range of a replacement is the exception to both groups below: it is a single run, which is
+ * shaped and painted as its first code unit says, as `TRAttributeValue` describes.
  */
 enum {
     TRAttributeGroupNone = 0,    /**< No group; the runs of lines do not depend on it. */
@@ -129,12 +132,19 @@ typedef TRUInt32 TRTextAlignment;
  * it to tag ranges of text with its own attributes, such as links, and has to keep what it points
  * to alive as long as the text is used.
  *
+ * A replacement stands for the whole contiguous range that has it, within a paragraph and one
+ * bidirectional level: the range makes a single glyph run, whatever else changes inside of it,
+ * the script included. The run takes its typeface and type size from the first code unit of the
+ * range, and it is painted, and gives the values of registered attributes, as its own first code
+ * unit says.
+ *
  * The language and the font features change how the text is shaped, so a glyph run never spans a
- * change of them. The language is the OpenType tag of a language, which makes the font pick the
- * forms of it, as for the Han characters of Japanese or Chinese, or the dotted and dotless i of
- * Turkish; `TRShapingEngineGetLanguageTagForName()` makes it from a name in the form of BCP 47, and
- * it is the default language if it is not set. The font features are the settings that are applied
- * on top of the defaults of the font, e.g. `smcp` for small capitals or `tnum` for tabular figures.
+ * change of them, other than that of a replacement. The language is the OpenType tag of a
+ * language, which makes the font pick the forms of it, as for the Han characters of Japanese or
+ * Chinese, or the dotted and dotless i of Turkish; `TRShapingEngineGetLanguageTagForName()` makes
+ * it from a name in the form of BCP 47, and it is the default language if it is not set. The font
+ * features are the settings that are applied on top of the defaults of the font, e.g. `smcp` for
+ * small capitals or `tnum` for tabular figures.
  *
  * The indents of a paragraph are measured from the leading edge, except the tail indent: if it is
  * positive, it is the distance from the leading edge to the trailing margin, and if it is zero or
@@ -189,7 +199,8 @@ typedef struct _TRAttribute {
  * The description of a registered attribute. Zero the structure before assigning its members one by
  * one.
  *
- * The functions are optional. None of them is given a `NULL` value, which is equal only to `NULL`.
+ * The functions are optional, though `retain` and `release` come together: give both of them or
+ * neither. None of them is given a `NULL` value, which is equal only to `NULL`.
  * They may be called from any thread, and must not use the typesetter, the line or the frame that
  * they are called for.
  */
@@ -223,8 +234,8 @@ typedef struct _TRCustomAttributeInfo {
  *
  * A registered attribute never changes the glyphs that are picked or the room that they take,
  * though one of `TRAttributeGroupShaping` keeps the text on its two sides from being shaped
- * together. It can be a default attribute like any other. Neighbouring text with equal values has
- * one of them, which can be either one.
+ * together, unless both are in the range of one replacement. It can be a default attribute like any
+ * other. Neighbouring text with equal values has one of them, which can be either one.
  *
  * All attributes are registered at once, and only before the first typesetter is created, so this
  * is done when the process is launched. This function is not thread safe.
@@ -235,8 +246,9 @@ typedef struct _TRCustomAttributeInfo {
  *      The number of attributes.
  * @return
  *      `TRTrue` if the attributes were registered, `TRFalse` if `attributes` is `NULL`, `count` is
- *      zero, a scope is not valid, a typesetter was created or attributes were registered before,
- *      or on failure.
+ *      zero, a scope is not valid, a description has only one of `retain` and `release`, a
+ *      typesetter was created or attributes were registered before, or on failure. A call that
+ *      fails registers nothing.
  */
 TR_PUBLIC TRBoolean TRAttributeRegisterCustom(const TRCustomAttributeInfo *attributes,
     TRUInteger count);

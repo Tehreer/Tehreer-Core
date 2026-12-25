@@ -214,8 +214,25 @@ static void ResolveStyle(TRAttributeListRef attributes, ShapingStyle *style)
 }
 
 /*
+ * Returns the length of the replacement that starts at the index, which goes on as long as the
+ * value and the bidirectional level stay the same, whatever else changes inside of it.
+ */
+static TRUInteger GetReplacementLength(SBTextRef sbText, TRUInteger index, TRUInteger maxLength)
+{
+    SBAttributeFilter filter;
+
+    filter.attributeID = AttributeRegistryGetAttributeID(TRAttributeReplacement);
+    filter.group = SBAttributeGroupNone;
+    filter.scope = SBAttributeScopeAny;
+
+    return SBTextGetRunInfo(sbText, index, maxLength,
+        SBTextRunBoundaryLevel | SBTextRunBoundaryAttribute, &filter, NULL, NULL, NULL);
+}
+
+/*
  * Walks the uniform runs of the paragraph, which have a single bidirectional level, script and set
- * of values of the attributes that the filter selects, and shapes each of them.
+ * of values of the attributes that the filter selects, and shapes each of them. A replacement is
+ * one run over its whole range, with the style of its first code unit.
  */
 static TRBoolean ResolveParagraph(ResolverContext *context, SBTextRef sbText,
     const SBAttributeFilter *filter, SBAttributeListRef attributes, TRUInteger index,
@@ -234,11 +251,16 @@ static TRBoolean ResolveParagraph(ResolverContext *context, SBTextRef sbText,
         runLength = SBTextGetRunInfo(sbText, runIndex, paragraphEnd - runIndex,
             SBTextRunBoundaryAll, filter, &level, &script, attributes);
 
+        ResolveStyle(TRAttributeListMake(attributes), &run.style);
+
+        if (run.style.replacement) {
+            runLength = GetReplacementLength(sbText, runIndex, paragraphEnd - runIndex);
+        }
+
         run.start = runIndex - context->base;
         run.end = run.start + runLength;
         run.level = level;
         run.script = script;
-        ResolveStyle(TRAttributeListMake(attributes), &run.style);
 
         isResolved = ShapeRun(context, &run);
         runIndex += runLength;
@@ -259,8 +281,8 @@ static const TRUInt8 *GetParagraphCodeUnits(SBTextRef sbText, TRUInteger index)
 
 /*
  * Splits the paragraph into runs that have a single bidirectional level, script, typeface, size
- * and the other properties that decide the shape, and shapes them. The paragraph stays unshaped if
- * some of its text has no typeface, or on failure.
+ * and the other properties that decide the shape, and shapes them; a replacement is split by the
+ * level only. The paragraph stays unshaped if a run has no typeface, or on failure.
  */
 static void ShapeParagraph(ShapedParagraph *paragraph, SBTextRef sbText, TRUInteger index,
     TRUInteger length)

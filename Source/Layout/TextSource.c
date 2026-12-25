@@ -316,7 +316,7 @@ TR_INTERNAL TRBoolean TextSourceSetAttribute(TextSource *source, TRUInteger inde
     TRUInteger length, const TRAttribute *attribute)
 {
     SBAttributeID attributeID = AttributeRegistryGetAttributeID(attribute->type);
-    TRBoolean isSet = (attributeID != SBAttributeIDNone);
+    TRBoolean isSet = (attributeID != SBAttributeIDNone && AttributeRegistryHasValue(attribute));
 
     if (isSet && length > 0) {
         SBTextSetAttribute(source->_sbText, index, length, attributeID, attribute);

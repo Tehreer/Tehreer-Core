@@ -238,6 +238,9 @@ TR_PUBLIC const void *TRGlyphRunGetUserData(TRGlyphRunRef run);
  * Returns the value of a registered attribute for the run, which is the one that the text sets, or
  * else the default one of the typesetter.
  *
+ * The run of a replacement is not split where a value changes: it gives the value at its first
+ * code unit, as it takes its paint from there.
+ *
  * @param run
  *      The glyph run.
  * @param type

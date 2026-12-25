@@ -40,6 +40,9 @@ private:
     void testGlyphRuns();
     void testTruncatedAndJustifiedLines();
     void testConcurrentLines();
+    void testReplacements();
+    void testParagraphEdits();
+    void testManyAttributes();
 };
 
 }

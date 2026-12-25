@@ -39,6 +39,7 @@ private:
     void testIndents();
     void testParagraphSpacing();
     void testLineHeights();
+    void testDefaultParagraphStyles();
     void testJustification();
     void testJustificationWithNaNLevel();
     void testJustificationWithTailIndent();

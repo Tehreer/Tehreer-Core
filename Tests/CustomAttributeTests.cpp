@@ -17,14 +17,18 @@
 #include <atomic>
 #include <cassert>
 #include <cstddef>
+#include <memory>
 #include <thread>
 #include <vector>
+
+#include <SheenBidi/SheenBidi.h>
 
 #include <Tehreer/TRAttribute.h>
 #include <Tehreer/TRAttributeList.h>
 #include <Tehreer/TRBase.h>
 #include <Tehreer/TRComposedLine.h>
 #include <Tehreer/TRGlyphRun.h>
+#include <Tehreer/TRReplacement.h>
 #include <Tehreer/TRSheenBidi.h>
 #include <Tehreer/TRTypesetter.h>
 
@@ -59,11 +63,12 @@ const TRAttributeType ShapingType = TRAttributeFirstCustom + 4;
 const TRAttributeType QuietType = TRAttributeFirstCustom + 5;
 /* Has a group of the owner. */
 const TRAttributeType OwnerType = TRAttributeFirstCustom + 6;
+/* The number of registered attributes, which is enough for names of more than one digit. */
+const TRUInteger RegisteredCount = 12;
 /* The first type that was not registered. */
-const TRAttributeType UnknownType = TRAttributeFirstCustom + 7;
+const TRAttributeType UnknownType = TRAttributeFirstCustom + RegisteredCount;
 
 const TRAttributeGroup OwnerGroup = 7;
-const TRUInteger RegisteredCount = 7;
 
 atomic<int> comparisons{0};
 
@@ -91,6 +96,18 @@ void retainTag(const void *value) {
 void releaseTag(const void *value) {
     assert(value != nullptr);
     assert(referencesOf(value)-- > 0);
+}
+
+void *failToAllocate(SBUInteger, void *) {
+    return nullptr;
+}
+
+void deallocateNothing(void *, void *) { }
+
+void computeRoom(void *, TRFloat, TRReplacementRoom *room) {
+    room->ascent = 10.0f;
+    room->descent = 2.0f;
+    room->extent = 100.0f;
 }
 
 TRAttribute customAttribute(const Tag *tag, TRAttributeType type) {
@@ -164,6 +181,9 @@ void CustomAttributeTests::run() {
     testGlyphRuns();
     testTruncatedAndJustifiedLines();
     testConcurrentLines();
+    testReplacements();
+    testParagraphEdits();
+    testManyAttributes();
 }
 
 void CustomAttributeTests::testRegister() {
@@ -184,6 +204,11 @@ void CustomAttributeTests::testRegister() {
     attributes[QuietType - TRAttributeFirstCustom].group = TRAttributeGroupNone;
     attributes[OwnerType - TRAttributeFirstCustom].group = OwnerGroup;
 
+    /* A typesetter that could not be created does not count as one. */
+    assert(TRTypesetterCreate(nullptr, 3, TRStringEncodingUTF16, nullptr, 0) == nullptr);
+    assert(TRTypesetterCreate("a", 1, 99, nullptr, 0) == nullptr);
+    assert(TRTypesetterCreateMutable(99, nullptr, 0) == nullptr);
+
     assert(!TRAttributeRegisterCustom(nullptr, RegisteredCount));
     assert(!TRAttributeRegisterCustom(attributes, 0));
 
@@ -191,6 +216,26 @@ void CustomAttributeTests::testRegister() {
     attributes[RegisteredCount - 1].scope = 2;
     assert(!TRAttributeRegisterCustom(attributes, RegisteredCount));
     attributes[RegisteredCount - 1].scope = TRAttributeScopeCharacter;
+
+    /* So does one of `retain` and `release` without the other. */
+    attributes[RegisteredCount - 1].release = nullptr;
+    assert(!TRAttributeRegisterCustom(attributes, RegisteredCount));
+    attributes[RegisteredCount - 1].release = releaseTag;
+    attributes[RegisteredCount - 1].retain = nullptr;
+    assert(!TRAttributeRegisterCustom(attributes, RegisteredCount));
+    attributes[RegisteredCount - 1].retain = retainTag;
+
+    /* A registration that fails for the lack of memory can be made again. */
+    SBAllocatorProtocol protocol = {};
+    protocol.allocateBlock = failToAllocate;
+    protocol.deallocateBlock = deallocateNothing;
+
+    SBAllocatorRef allocator = SBAllocatorCreate(&protocol, nullptr);
+    assert(allocator != nullptr);
+    SBAllocatorSetDefault(allocator);
+    assert(!TRAttributeRegisterCustom(attributes, RegisteredCount));
+    SBAllocatorSetDefault(nullptr);
+    SBAllocatorRelease(allocator);
 
     assert(TRAttributeRegisterCustom(attributes, RegisteredCount));
 
@@ -653,6 +698,47 @@ void CustomAttributeTests::testTruncatedAndJustifiedLines() {
     TRComposedLineRelease(truncated);
     assert(link.references == 0 && dots.references == 0);
 
+    /* The text that is kept has its own values where it is cut at the start or in the middle. */
+    Tag head(3), middle(4), tail(5);
+    text = makeTestText(u"abc abc abc", typeface, 20.0f);
+    setTag(text, 0, 4, &head);
+    setTag(text, 4, 4, &middle);
+    setTag(text, 8, 3, &tail);
+    tokenText = makeTestText(u"c", typeface, 20.0f);
+    setTag(tokenText, 0, 1, &dots);
+    token = TRTypesetterCreateSimpleLine(tokenText, 0, 1, 0.0f);
+
+    for (TRTruncationPlace place : { TRTruncationPlaceStart, TRTruncationPlaceMiddle }) {
+        truncated = TRTypesetterCreateTruncatedLine(text, 0, 11, width / 2.0f,
+            TRBreakModeCharacter, place, token);
+        assert(truncated != nullptr);
+
+        bool hasToken = false, hasHead = false, hasTail = false;
+        for (TRUInteger i = 0; i < TRComposedLineGetGlyphRunCount(truncated); i++) {
+            TRGlyphRunRef run = TRComposedLineGetGlyphRun(truncated, i);
+            const Tag *tag = tagOfRun(truncated, i);
+
+            if (tag == &dots) {
+                hasToken = true;
+            } else {
+                TRUInteger start = TRGlyphRunGetStartIndex(run);
+                assert(tag == (start < 4 ? &head : start < 8 ? &middle : &tail));
+                hasHead = hasHead || tag == &head;
+                hasTail = hasTail || tag == &tail;
+            }
+        }
+        assert(hasToken && hasTail);
+        assert(hasHead == (place == TRTruncationPlaceMiddle));
+
+        TRComposedLineRelease(truncated);
+    }
+
+    TRComposedLineRelease(token);
+    TRTypesetterRelease(tokenText);
+    TRTypesetterRelease(text);
+    assert(head.references == 0 && middle.references == 0 && tail.references == 0);
+    assert(dots.references == 0);
+
     TRTypefaceRelease(typeface);
 }
 
@@ -663,6 +749,7 @@ void CustomAttributeTests::testConcurrentLines() {
     setTag(text, 0, 3, &link);
     TRTypesetterRef typesetter = TRTypesetterCreateCopy(text);
     TRTypesetterRelease(text);
+    Tag edited(2);
 
     vector<thread> threads;
     for (int i = 0; i < 4; i++) {
@@ -674,6 +761,28 @@ void CustomAttributeTests::testConcurrentLines() {
 
                 const Tag *found = nullptr;
                 assert(readTag(typesetter, 0, &found) && found == &link);
+
+                TRTypesetterRef copy = TRTypesetterCreateCopy(typesetter);
+                TRMutableTypesetterRef mutableCopy = TRTypesetterCreateMutableCopy(typesetter);
+                assert(isEqual(typesetter, copy) && isEqual(typesetter, mutableCopy));
+                setTag(mutableCopy, 0, 3, &edited);
+                assert(TRTypesetterInsertCodeUnits(mutableCopy, 3, u" ab", 3));
+                assert(!isEqual(typesetter, mutableCopy));
+                assert(isEqual(typesetter, copy));
+
+                TRComposedLineRef token = TRTypesetterCreateTruncationToken(copy, 0, 7,
+                    TRTruncationPlaceEnd, nullptr, 0, TRStringEncodingUTF16);
+                TRComposedLineRef truncated = TRTypesetterCreateTruncatedLine(typesetter, 0, 7,
+                    40.0f, TRBreakModeCharacter, TRTruncationPlaceEnd, token);
+                TRComposedLineRef justified = TRTypesetterCreateJustifiedLine(typesetter, 0, 7,
+                    1.0f, 500.0f);
+                assert(tagOfRun(truncated, 0) == &link && tagOfRun(justified, 0) == &link);
+
+                TRComposedLineRelease(justified);
+                TRComposedLineRelease(truncated);
+                TRComposedLineRelease(token);
+                TRTypesetterRelease(mutableCopy);
+                TRTypesetterRelease(copy);
             }
         });
     }
@@ -682,9 +791,99 @@ void CustomAttributeTests::testConcurrentLines() {
     }
 
     TRTypesetterRelease(typesetter);
-    assert(link.references == 0);
+    assert(link.references == 0 && edited.references == 0);
 
     TRTypefaceRelease(typeface);
+}
+
+void CustomAttributeTests::testReplacements() {
+    TRTypefaceRef typeface = createTestTypeface("Roboto-Regular.abc.ttf");
+    TRReplacementCallbacks callbacks = { computeRoom, nullptr };
+    TRReplacementRef replacement = TRReplacementCreate(&callbacks, nullptr,
+        TRReplacementKindInline);
+    Tag shaping(1), link(2), note(3);
+    TRMutableTypesetterRef text = makeTestText(u"abcabc", typeface, 20.0f);
+
+    TRAttribute attribute = {};
+    attribute.type = TRAttributeReplacement;
+    attribute.value.replacement = replacement;
+    assert(TRTypesetterSetAttribute(text, 1, 4, &attribute));
+
+    /* Nothing that changes inside of a replacement splits it, nor do the values of shaping. */
+    setTag(text, 3, 3, &shaping, ShapingType);
+    setTag(text, 3, 2, &link, LinkType);
+    setTag(text, 1, 1, &note, NoteType);
+
+    TRComposedLineRef line = TRTypesetterCreateSimpleLine(text, 0, 6, 0.0f);
+    assert(TRComposedLineGetGlyphRunCount(line) == 3);
+
+    TRGlyphRunRef run = TRComposedLineGetGlyphRun(line, 1);
+    assert(TRGlyphRunGetStartIndex(run) == 1 && TRGlyphRunGetEndIndex(run) == 5);
+    assert(TRGlyphRunGetReplacement(run) == replacement);
+    assert(TRGlyphRunGetWidth(run) == 100.0f);
+
+    /* It has the values of its first code unit. */
+    assert(tagOfRun(line, 1, NoteType) == &note);
+    assert(tagOfRun(line, 1, LinkType) == nullptr);
+
+    TRComposedLineRelease(line);
+    TRTypesetterRelease(text);
+    assert(shaping.references == 0 && link.references == 0 && note.references == 0);
+
+    TRReplacementRelease(replacement);
+    TRTypefaceRelease(typeface);
+}
+
+void CustomAttributeTests::testParagraphEdits() {
+    Tag first(1), second(2);
+    TRMutableTypesetterRef text = makeTestText(u"ab\ncd");
+    const Tag *found = nullptr;
+    TRUInteger length = 0;
+
+    setTag(text, 0, 1, &first, ParagraphType);
+    setTag(text, 3, 1, &second, ParagraphType);
+
+    /* Paragraphs that are joined take the value of the first one. */
+    assert(TRTypesetterDeleteCodeUnits(text, 2, 1));
+    assert(readTag(text, 0, &found, &length, ParagraphType));
+    assert(found == &first && length == 4);
+    assert(second.references == 0);
+
+    /* Both parts of a paragraph that is split keep it. */
+    assert(TRTypesetterInsertCodeUnits(text, 2, u"\n", 1));
+    assert(tagAt(text, 0, ParagraphType) == &first);
+    assert(tagAt(text, 3, ParagraphType) == &first && tagAt(text, 4, ParagraphType) == &first);
+
+    /* That is also so where the first one has no value. */
+    assert(TRTypesetterRemoveAttribute(text, 0, 3, ParagraphType));
+    assert(tagAt(text, 3, ParagraphType) == &first);
+    assert(TRTypesetterDeleteCodeUnits(text, 2, 1));
+    assert(!readTag(text, 0, &found, nullptr, ParagraphType));
+    assert(!readTag(text, 3, &found, nullptr, ParagraphType));
+    assert(first.references == 0);
+
+    TRTypesetterRelease(text);
+}
+
+void CustomAttributeTests::testManyAttributes() {
+    vector<unique_ptr<Tag>> tags;
+    TRMutableTypesetterRef text = makeTestText(u"abc");
+
+    for (TRUInteger i = 0; i < RegisteredCount; i++) {
+        tags.emplace_back(new Tag(static_cast<int>(i)));
+        setTag(text, 0, 3, tags[i].get(), TRAttributeFirstCustom + i);
+    }
+
+    /* Each of them is an attribute of its own. */
+    for (TRUInteger i = 0; i < RegisteredCount; i++) {
+        assert(tagAt(text, 0, TRAttributeFirstCustom + i) == tags[i].get());
+    }
+
+    TRTypesetterRelease(text);
+
+    for (auto &tag : tags) {
+        assert(tag->references == 0);
+    }
 }
 
 #ifdef STANDALONE_TESTING

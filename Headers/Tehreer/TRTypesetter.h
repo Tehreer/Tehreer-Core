@@ -111,8 +111,8 @@ typedef struct _TRTypesetter *TRMutableTypesetterRef;
  *
  * The typeface, size and other attributes of the text decide how each part of it is shaped. The
  * default attributes fill in what the text does not set; a typeface MUST be given by one of them
- * or by the attributes for every part of the text that is not a replacement, or lines cannot be
- * made over that part.
+ * or by the attributes for every part of the text, or lines cannot be made over that part. A
+ * replacement needs one too, which it takes from the first code unit of its range.
  *
  * @param string
  *      Pointer to code units in the specified encoding.
@@ -411,7 +411,9 @@ TR_PUBLIC TRBoolean TRTypesetterReplaceCodeUnits(TRMutableTypesetterRef typesett
  *      Pointer to the attribute to set.
  * @return
  *      `TRTrue` if the attribute was set, `TRFalse` if the range is not within the text, the
- *      attribute is `NULL` or its type is unknown.
+ *      attribute is `NULL`, its type is unknown, or it is a `NULL` typeface, replacement or set of
+ *      font features, in which case nothing changes. `TRTypesetterRemoveAttribute()` takes an
+ *      attribute away. A `NULL` value of a registered attribute is a value like any other.
  */
 TR_PUBLIC TRBoolean TRTypesetterSetAttribute(TRMutableTypesetterRef typesetter, TRUInteger index,
     TRUInteger length, const TRAttribute *attribute);
@@ -642,11 +644,13 @@ TR_PUBLIC TRRange TRTypesetterGetBoundaryRange(TRTypesetterRef typesetter, TRUIn
  * Typefaces, replacements and user data are compared by pointer, so a font that is loaded twice
  * gives typefaces that are not equal. Font features are compared by their settings, the values of
  * registered attributes by their `equal` callback (see `TRAttributeRegisterCustom()`), and the
- * other values with `==`, so a NaN value is not equal to another one. An attribute that is set on a
- * text is not equal to no attribute, even if it has the value that is used without it. The default
- * attributes are compared too. Giving a default the value that is used without one changes nothing,
- * which is so for a type size of 16, a scale of 1, and a baseline offset, obliqueness or language
- * of 0. Any other default is not equal to no default.
+ * other values with `==`, so a NaN value that is set on a text is not equal to another one, not
+ * even to that of a copy. An attribute that is set on a text is not equal to no attribute, even if
+ * it has the value that is used without it. The default attributes are compared too, though a
+ * typesetter and its copies share them, so a NaN default is equal between them, and not between
+ * typesetters that were given it separately. Giving a default the value that is used without one
+ * changes nothing, which is so for a type size of 16, a scale of 1, and a baseline offset,
+ * obliqueness or language of 0. Any other default is not equal to no default.
  *
  * Whether a typesetter is mutable or in an editing batch does not matter. Comparing takes time in
  * proportion to the length of the text and the number of its attribute runs. It can be called from

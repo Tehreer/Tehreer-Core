@@ -19,15 +19,20 @@
 #include <API/TRBase.h>
 #include <Text/AttributeRegistry.h>
 
-static TRBoolean HasValidScopes(const TRCustomAttributeInfo *attributes, TRUInteger count)
+static TRBoolean HasValidDescriptions(const TRCustomAttributeInfo *attributes, TRUInteger count)
 {
     TRBoolean isValid = TRTrue;
     TRUInteger index;
 
     for (index = 0; index < count; index++) {
-        TRAttributeScope scope = attributes[index].scope;
+        const TRCustomAttributeInfo *attribute = &attributes[index];
+        TRAttributeScope scope = attribute->scope;
+        TRBoolean isScopeValid = (scope == TRAttributeScopeCharacter
+                                  || scope == TRAttributeScopeParagraph);
+        /* A reference is dropped as it was taken, so the two functions come together. */
+        TRBoolean isPaired = (!attribute->retain == !attribute->release);
 
-        if (scope != TRAttributeScopeCharacter && scope != TRAttributeScopeParagraph) {
+        if (!isScopeValid || !isPaired) {
             isValid = TRFalse;
             break;
         }
@@ -40,7 +45,7 @@ TRBoolean TRAttributeRegisterCustom(const TRCustomAttributeInfo *attributes, TRU
 {
     TRBoolean isRegistered = TRFalse;
 
-    if (attributes && count > 0 && HasValidScopes(attributes, count)) {
+    if (attributes && count > 0 && HasValidDescriptions(attributes, count)) {
         isRegistered = AttributeRegistryRegisterCustom(attributes, count);
     }
 

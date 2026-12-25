@@ -31,6 +31,9 @@
 #include <Tehreer/TRTypesetter.h>
 
 extern "C" {
+#include <API/TRFontFeatures.h>
+#include <API/TRReplacement.h>
+#include <API/TRTypeface.h>
 #include <API/TRTypesetter.h>
 #include <Core/AtomicUInt.h>
 #include <Layout/ShapedParagraph.h>
@@ -58,6 +61,7 @@ void TypesetterTests::run() {
     testParagraphs();
     testRightToLeftParagraph();
     testReplacementRuns();
+    testReplacementsSpanChanges();
     testBlockReplacements();
     testTextIsCopied();
     testFindRunsAndParagraphs();
@@ -80,6 +84,9 @@ void TypesetterTests::run() {
     testEqualityOfDefaults();
     testDefaultsInSheenBidiText();
     testEqualityAcrossEdits();
+    testNullObjectValues();
+    testEqualityOfEditedTexts();
+    testRetainCounts();
 }
 
 /*
@@ -611,6 +618,117 @@ void TypesetterTests::testReplacementRuns() {
     TRTypesetterRelease(typesetter);
     TRTypesetterRelease(text);
     TRReplacementRelease(replacement);
+    TRTypefaceRelease(typeface);
+}
+
+void TypesetterTests::testReplacementsSpanChanges() {
+    TRTypefaceRef typeface = createTestTypeface("Roboto-Regular.abc.ttf");
+    TRTypefaceRef other = createTestTypeface("Roboto-Regular.abc.ttf");
+    ReplacementState state;
+    state.width = 50.0f;
+    TRReplacementRef replacement = createReplacement(&state, false);
+    TRReplacementRef second = createReplacement(&state, false);
+
+    auto set = [](TRMutableTypesetterRef text, TRUInteger index, TRUInteger length,
+        TRReplacementRef value) {
+        TRAttribute attribute = {};
+        attribute.type = TRAttributeReplacement;
+        attribute.value.replacement = value;
+        assert(TRTypesetterSetAttribute(text, index, length, &attribute));
+    };
+
+    /* The ranges of the runs, and whether each of them is a replacement. */
+    auto check = [](TRTypesetterRef text, const vector<pair<TRUInteger, TRUInteger>> &ranges,
+        const vector<bool> &replaced) {
+        assert(runCount(text) == ranges.size());
+
+        for (size_t i = 0; i < ranges.size(); i++) {
+            RunView run = runAt(text, i);
+
+            assert(run->codeUnitStart == ranges[i].first && run->codeUnitEnd == ranges[i].second);
+            assert((run->kind == TextRunKindReplacement) == replaced[i]);
+        }
+    };
+
+    /* Neither the script nor another attribute splits a replacement. */
+    for (const char16_t *string : { u"abab", u"ab\u03B1\u03B2" }) {
+        TRMutableTypesetterRef text = makeTestText(string, typeface, EmSize);
+        set(text, 0, 4, replacement);
+        check(text, { {0, 4} }, { true });
+
+        setTestFloat(text, 2, 2, TRAttributeBaselineOffset, 3.0f);
+        setTestFloat(text, 2, 2, TRAttributeTypeSize, 10.0f);
+        setTestFloat(text, 1, 2, TRAttributeScaleX, 2.0f);
+        TRAttribute attribute = {};
+        attribute.type = TRAttributeTypeface;
+        attribute.value.typeface = other;
+        assert(TRTypesetterSetAttribute(text, 2, 2, &attribute));
+
+        check(text, { {0, 4} }, { true });
+        /* The values are those of the first code unit. */
+        assert(runAt(text, 0)->typeface == typeface && runAt(text, 0)->typeSize == EmSize);
+
+        TRComposedLineRef line = TRTypesetterCreateSimpleLine(text, 0, 4, 0.0f);
+        assert(TRComposedLineGetWidth(line) == 50.0f);
+        assert(TRComposedLineGetGlyphRunCount(line) == 1);
+        TRComposedLineRelease(line);
+
+        TRTypesetterRelease(text);
+    }
+
+    /* The paint is that of the first code unit too. */
+    TRMutableTypesetterRef text = makeTestText(u"abab", typeface, EmSize);
+    set(text, 0, 4, replacement);
+    TRAttribute color = {};
+    color.type = TRAttributeForegroundColor;
+    color.value.foregroundColor = 7;
+    assert(TRTypesetterSetAttribute(text, 2, 2, &color));
+
+    TRColor found = 0;
+    TRComposedLineRef line = TRTypesetterCreateSimpleLine(text, 0, 4, 0.0f);
+    assert(TRComposedLineGetGlyphRunCount(line) == 1);
+    assert(!TRGlyphRunGetForegroundColor(TRComposedLineGetGlyphRun(line, 0), &found));
+    TRComposedLineRelease(line);
+
+    /* Another replacement, or a gap without one, ends the run. */
+    set(text, 2, 2, second);
+    check(text, { {0, 2}, {2, 4} }, { true, true });
+    set(text, 2, 2, replacement);
+    check(text, { {0, 4} }, { true });
+    assert(TRTypesetterRemoveAttribute(text, 1, 2, TRAttributeReplacement));
+    check(text, { {0, 1}, {1, 3}, {3, 4} }, { true, false, true });
+    TRTypesetterRelease(text);
+
+    /* A change of the bidirectional level or the end of a paragraph does too. */
+    text = makeTestText(u"ab\u05D0\u05D1", typeface, EmSize);
+    set(text, 0, 4, replacement);
+    check(text, { {0, 2}, {2, 4} }, { true, true });
+    TRTypesetterRelease(text);
+
+    text = makeTestText(u"ab\nab", typeface, EmSize);
+    set(text, 0, 5, replacement);
+    check(text, { {0, 3}, {3, 5} }, { true, true });
+    TRTypesetterRelease(text);
+
+    /* Only the typeface of the first code unit counts, and a replacement needs it. */
+    text = makeTestText(u"abab");
+    set(text, 0, 4, replacement);
+    assert(TRTypesetterCreateSimpleLine(text, 0, 4, 0.0f) == nullptr);
+
+    TRAttribute attribute = {};
+    attribute.type = TRAttributeTypeface;
+    attribute.value.typeface = typeface;
+    assert(TRTypesetterSetAttribute(text, 1, 3, &attribute));
+    assert(TRTypesetterCreateSimpleLine(text, 0, 4, 0.0f) == nullptr);
+
+    assert(TRTypesetterRemoveAttribute(text, 0, 4, TRAttributeTypeface));
+    assert(TRTypesetterSetAttribute(text, 0, 1, &attribute));
+    check(text, { {0, 4} }, { true });
+    TRTypesetterRelease(text);
+
+    TRReplacementRelease(second);
+    TRReplacementRelease(replacement);
+    TRTypefaceRelease(other);
     TRTypefaceRelease(typeface);
 }
 
@@ -1574,6 +1692,28 @@ void TypesetterTests::testEqualityOfDefaults() {
     TRTypesetterRelease(second);
     TRTypesetterRelease(first);
 
+    /* A NaN default is only equal between a typesetter and its copies, which share the defaults,
+     * while a NaN value of a text is not equal to that of a copy. */
+    const TRAttribute nanSize = floatAttribute(TRAttributeTypeSize, &TRAttributeValue::typeSize,
+        numeric_limits<TRFloat>::quiet_NaN());
+    first = createWithDefaults({ typefaceDefault, nanSize });
+    second = createWithDefaults({ typefaceDefault, nanSize });
+    TRTypesetterRef copy = TRTypesetterCreateCopy(first);
+    assert(isEqual(first, copy));
+    assert(!isEqual(first, second));
+    TRTypesetterRelease(copy);
+
+    TRMutableTypesetterRef text = TRTypesetterCreateMutableCopy(base);
+    TRTypesetterSetCodeUnits(text, u"abc", 3);
+    assert(TRTypesetterSetAttribute(text, 0, 3, &nanSize));
+    copy = TRTypesetterCreateCopy(text);
+    assert(isEqual(text, text));
+    assert(!isEqual(text, copy));
+    TRTypesetterRelease(copy);
+    TRTypesetterRelease(text);
+    TRTypesetterRelease(second);
+    TRTypesetterRelease(first);
+
     TRTypesetterRelease(base);
     TRFontFeaturesRelease(sameFeatures);
     TRFontFeaturesRelease(features);
@@ -1653,5 +1793,157 @@ void TypesetterTests::testEqualityAcrossEdits() {
 
     TRTypesetterRelease(copy);
     TRTypesetterRelease(text);
+    TRTypefaceRelease(typeface);
+}
+
+void TypesetterTests::testNullObjectValues() {
+    TRTypefaceRef typeface = createTestTypeface("Roboto-Regular.abc.ttf");
+    ReplacementState state;
+    TRReplacementRef replacement = createReplacement(&state, false);
+    TROpenTypeFeature smallCaps = { TRTagMake('s', 'm', 'c', 'p'), 1 };
+    TRFontFeaturesRef features = TRFontFeaturesCreate(&smallCaps, 1);
+
+    TRMutableTypesetterRef text = makeTestText(u"abc", typeface, EmSize);
+    TRAttribute attribute = makeAttribute(TRAttributeReplacement);
+    attribute.value.replacement = replacement;
+    assert(TRTypesetterSetAttribute(text, 1, 1, &attribute));
+    attribute = makeAttribute(TRAttributeFontFeatures);
+    attribute.value.fontFeatures = features;
+    assert(TRTypesetterSetAttribute(text, 0, 3, &attribute));
+
+    TRTypesetterRef original = TRTypesetterCreateCopy(text);
+    const TRAttributeType types[] = {
+        TRAttributeTypeface, TRAttributeReplacement, TRAttributeFontFeatures
+    };
+
+    for (TRAttributeType type : types) {
+        TRAttribute none = makeAttribute(type);
+
+        assert(!TRTypesetterSetAttribute(text, 0, 3, &none));
+        assert(!TRTypesetterSetAttribute(text, 1, 0, &none));
+        assert(isEqual(original, text));
+
+        TRTypesetterBeginEditing(text);
+        assert(!TRTypesetterSetAttribute(text, 0, 3, &none));
+        TRTypesetterEndEditing(text);
+        assert(isEqual(original, text));
+    }
+
+    TRTypesetterRelease(original);
+    TRTypesetterRelease(text);
+    TRFontFeaturesRelease(features);
+    TRReplacementRelease(replacement);
+    TRTypefaceRelease(typeface);
+}
+
+void TypesetterTests::testEqualityOfEditedTexts() {
+    TRTypefaceRef typeface = createTestTypeface("Roboto-Regular.abc.ttf");
+    ReplacementState state;
+    TRReplacementRef replacement = createReplacement(&state, false);
+    TRAttribute defaults = makeAttribute(TRAttributeTypeface);
+    defaults.value.typeface = typeface;
+
+    TRMutableTypesetterRef text = TRTypesetterCreateMutable(TRStringEncodingUTF16, &defaults, 1);
+
+    /* The one that is built from the attributes of the text has the same content. */
+    auto check = [&]() {
+        TRTypesetterRef rebuilt = create(text, &defaults, 1);
+        assert(isEqual(text, rebuilt));
+        TRTypesetterRelease(rebuilt);
+    };
+
+    TRAttribute color = makeAttribute(TRAttributeForegroundColor);
+    color.value.foregroundColor = 7;
+    TRAttribute replaced = makeAttribute(TRAttributeReplacement);
+    replaced.value.replacement = replacement;
+
+    assert(TRTypesetterSetCodeUnits(text, u"abc abc\nabc abc\nabc", 19));
+    check();
+    assert(TRTypesetterSetAttribute(text, 2, 9, &color));
+    check();
+    setTestFloat(text, 0, 5, TRAttributeTypeSize, 20.0f);
+    setTestFloat(text, 9, 1, TRAttributeHeadIndent, 5.0f);
+    check();
+    assert(TRTypesetterSetAttribute(text, 12, 3, &replaced));
+    check();
+    assert(TRTypesetterInsertCodeUnits(text, 4, u"x\ny", 3));
+    check();
+    assert(TRTypesetterDeleteCodeUnits(text, 9, 4));
+    check();
+    assert(TRTypesetterReplaceCodeUnits(text, 0, 3, u"cb", 2));
+    check();
+    assert(TRTypesetterRemoveAttribute(text, 3, 5, TRAttributeForegroundColor));
+    check();
+    TRTypesetterBeginEditing(text);
+    setTestFloat(text, 1, 6, TRAttributeTypeSize, 20.0f);
+    assert(TRTypesetterAppendCodeUnits(text, u"\nab", 3));
+    TRTypesetterEndEditing(text);
+    check();
+
+    TRTypesetterRelease(text);
+    TRReplacementRelease(replacement);
+    TRTypefaceRelease(typeface);
+}
+
+void TypesetterTests::testRetainCounts() {
+    TRTypefaceRef typeface = createTestTypeface("Roboto-Regular.abc.ttf");
+    ReplacementState state;
+    state.width = 50.0f;
+    TRReplacementRef replacement = createReplacement(&state, false);
+    TROpenTypeFeature smallCaps = { TRTagMake('s', 'm', 'c', 'p'), 1 };
+    TRFontFeaturesRef features = TRFontFeaturesCreate(&smallCaps, 1);
+
+    TRAttribute defaults[3] = {
+        makeAttribute(TRAttributeTypeface),
+        makeAttribute(TRAttributeFontFeatures),
+        makeAttribute(TRAttributeReplacement)
+    };
+    defaults[0].value.typeface = typeface;
+    defaults[1].value.fontFeatures = features;
+    defaults[2].value.replacement = replacement;
+
+    auto checkReleased = [&]() {
+        assert(AtomicUIntLoad(&typeface->_base.retainCount) == 1);
+        assert(AtomicUIntLoad(&replacement->_base.retainCount) == 1);
+        assert(AtomicUIntLoad(&features->_base.retainCount) == 1);
+    };
+
+    /* As defaults, and as the values of a text too. */
+    for (TRUInteger defaultCount : { 3, 2 }) {
+        TRMutableTypesetterRef text = TRTypesetterCreateMutable(TRStringEncodingUTF16, defaults,
+            defaultCount);
+        TRTypesetterSetCodeUnits(text, u"abc abc abc", 11);
+        assert(TRTypesetterSetAttribute(text, 0, 2, &defaults[0]));
+        assert(TRTypesetterSetAttribute(text, 2, 2, &defaults[1]));
+        assert(TRTypesetterSetAttribute(text, 8, 2, &defaults[2]));
+
+        TRTypesetterRef copy = TRTypesetterCreateCopy(text);
+        TRMutableTypesetterRef mutableCopy = TRTypesetterCreateMutableCopy(text);
+        TRTypesetterRelease(text);
+        assert(TRTypesetterDeleteCodeUnits(mutableCopy, 1, 3));
+
+        TRComposedLineRef line = TRTypesetterCreateSimpleLine(copy, 0, 11, 0.0f);
+        TRComposedLineRef token = TRTypesetterCreateTruncationToken(copy, 0, 11,
+            TRTruncationPlaceEnd, nullptr, 0, TRStringEncodingUTF16);
+        TRComposedLineRef truncated = TRTypesetterCreateTruncatedLine(copy, 0, 11,
+            TRComposedLineGetWidth(line) / 2.0f, TRBreakModeCharacter, TRTruncationPlaceEnd,
+            token);
+        TRComposedLineRef justified = TRTypesetterCreateJustifiedLine(copy, 0, 11, 1.0f,
+            TRComposedLineGetWidth(line) * 2.0f);
+        assert(line != nullptr && token != nullptr && truncated != nullptr && justified != nullptr);
+
+        TRTypesetterRelease(mutableCopy);
+        TRTypesetterRelease(copy);
+        assert(AtomicUIntLoad(&typeface->_base.retainCount) > 1);
+
+        TRComposedLineRelease(justified);
+        TRComposedLineRelease(truncated);
+        TRComposedLineRelease(token);
+        TRComposedLineRelease(line);
+        checkReleased();
+    }
+
+    TRFontFeaturesRelease(features);
+    TRReplacementRelease(replacement);
     TRTypefaceRelease(typeface);
 }

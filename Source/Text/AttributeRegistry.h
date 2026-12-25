@@ -47,9 +47,16 @@ typedef struct _AttributeRegistry {
 TR_INTERNAL SBAttributeID AttributeRegistryGetAttributeID(TRAttributeType type);
 
 /**
+ * Returns whether the attribute holds a value that can be kept, which only a `NULL` typeface,
+ * replacement or set of font features does not. A `NULL` value of a registered attribute is one.
+ */
+TR_INTERNAL TRBoolean AttributeRegistryHasValue(const TRAttribute *attribute);
+
+/**
  * Adds the attributes of the owner to the process-wide attribute registry, creating it with them.
- * The count MUST NOT be zero, and the scopes MUST be valid. Returns `TRFalse` if the registry
- * already exists, or on failure. It is not thread safe.
+ * The count MUST NOT be zero, and the descriptions MUST be valid. Returns `TRFalse` if the
+ * registry already exists, or on failure, which leaves the registry to be created on first use. It
+ * is not thread safe.
  */
 TR_INTERNAL TRBoolean AttributeRegistryRegisterCustom(const TRCustomAttributeInfo *infos,
     TRUInteger count);

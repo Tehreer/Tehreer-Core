@@ -121,6 +121,22 @@ static SBBoolean EqualCustomValues(const TRCustomAttributeInfo *info, const void
     return isEqual;
 }
 
+/* A `NULL` typeface, replacement or set of font features is no value at all. */
+static TRBoolean HasValue(const TRAttribute *attribute)
+{
+    TRBoolean hasValue = TRTrue;
+
+    if (attribute->type == TRAttributeTypeface) {
+        hasValue = (attribute->value.typeface != NULL);
+    } else if (attribute->type == TRAttributeReplacement) {
+        hasValue = (attribute->value.replacement != NULL);
+    } else if (attribute->type == TRAttributeFontFeatures) {
+        hasValue = (attribute->value.fontFeatures != NULL);
+    }
+
+    return hasValue;
+}
+
 static SBBoolean EqualAttributeItem(const void *firstPtr, const void *secondPtr)
 {
     SBBoolean isEqual = SBFalse;
@@ -340,32 +356,35 @@ static void CacheAttributeIDs(SBAttributeRegistryRef registry,
 #define NAMES   1
 #define COUNT   2
 
+/* Creates the registry, and does nothing if it already exists. */
 static void InitializeAttributeRegistry(void)
 {
-    TRUInteger customCount = ArrayGetCount(&CustomAttributes);
-    TRUInteger count = AttributeCount + customCount;
-    void *chunks[COUNT] = { NULL };
-    TRUInteger chunkSizes[COUNT];
+    if (!GlobalAttributeRegistry._registry) {
+        TRUInteger customCount = ArrayGetCount(&CustomAttributes);
+        TRUInteger count = AttributeCount + customCount;
+        void *chunks[COUNT] = { NULL };
+        TRUInteger chunkSizes[COUNT];
 
-    chunkSizes[INFOS] = sizeof(SBAttributeInfo) * count;
-    chunkSizes[NAMES] = CustomNameSize * customCount;
+        chunkSizes[INFOS] = sizeof(SBAttributeInfo) * count;
+        chunkSizes[NAMES] = CustomNameSize * customCount;
 
-    /* The registry copies what it needs, so the descriptions are only kept until it is made. */
-    if (AllocatorAllocateChunks(chunkSizes, COUNT, chunks)) {
-        SBAttributeInfo *attributeInfos = chunks[INFOS];
-        SBAttributeRegistryRef internalRegistry;
+        /* The registry copies what it needs, so the descriptions are only kept until it is made. */
+        if (AllocatorAllocateChunks(chunkSizes, COUNT, chunks)) {
+            SBAttributeInfo *attributeInfos = chunks[INFOS];
+            SBAttributeRegistryRef internalRegistry;
 
-        DescribeAttributes(attributeInfos, chunks[NAMES]);
+            DescribeAttributes(attributeInfos, chunks[NAMES]);
 
-        internalRegistry = SBAttributeRegistryCreate(attributeInfos, count,
-            sizeof(TRAttribute), &AttributeItemProtocol);
+            internalRegistry = SBAttributeRegistryCreate(attributeInfos, count,
+                sizeof(TRAttribute), &AttributeItemProtocol);
 
-        if (internalRegistry) {
-            CacheAttributeIDs(internalRegistry, attributeInfos);
-            GlobalAttributeRegistry._registry = internalRegistry;
+            if (internalRegistry) {
+                CacheAttributeIDs(internalRegistry, attributeInfos);
+                GlobalAttributeRegistry._registry = internalRegistry;
+            }
+
+            AllocatorDeallocateBlock(chunks[INFOS]);
         }
-
-        AllocatorDeallocateBlock(chunks[INFOS]);
     }
 }
 
@@ -434,22 +453,6 @@ static void SetInitialAttributes(TRAttribute *items)
     items[5].value.language = 0;
 }
 
-/* An object that is `NULL` stands for no default at all. */
-static TRBoolean HasDefaultValue(const TRAttribute *attribute)
-{
-    TRBoolean hasValue = TRTrue;
-
-    if (attribute->type == TRAttributeTypeface) {
-        hasValue = (attribute->value.typeface != NULL);
-    } else if (attribute->type == TRAttributeReplacement) {
-        hasValue = (attribute->value.replacement != NULL);
-    } else if (attribute->type == TRAttributeFontFeatures) {
-        hasValue = (attribute->value.fontFeatures != NULL);
-    }
-
-    return hasValue;
-}
-
 /*
  * Sets the default of the type of an attribute among the items, or removes it if the attribute has
  * no value, and returns the new count.
@@ -465,7 +468,8 @@ static TRUInteger PutDefault(TRAttribute *items, TRUInteger count, const TRAttri
         }
     }
 
-    if (HasDefaultValue(attribute)) {
+    /* An object that is `NULL` stands for no default at all. */
+    if (HasValue(attribute)) {
         items[index] = *attribute;
 
         if (attribute->type == TRAttributeTypeSize && attribute->value.typeSize < 0.0f) {
@@ -545,6 +549,11 @@ TR_INTERNAL SBAttributeID AttributeRegistryGetAttributeID(TRAttributeType type)
     return FindAttributeID(type);
 }
 
+TR_INTERNAL TRBoolean AttributeRegistryHasValue(const TRAttribute *attribute)
+{
+    return HasValue(attribute);
+}
+
 TR_INTERNAL TRBoolean AttributeRegistryRegisterCustom(const TRCustomAttributeInfo *infos,
     TRUInteger count)
 {
@@ -566,7 +575,8 @@ TR_INTERNAL TRBoolean AttributeRegistryRegisterCustom(const TRCustomAttributeInf
                 customAttribute->attributeID = SBAttributeIDNone;
             }
 
-            TryLazyInitializeAttributeRegistry();
+            /* Not through the once, which a failure would use up for the built-in attributes. */
+            InitializeAttributeRegistry();
             isRegistered = (GlobalAttributeRegistry._registry != NULL);
 
             if (!isRegistered) {

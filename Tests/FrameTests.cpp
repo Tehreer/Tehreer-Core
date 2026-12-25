@@ -65,6 +65,7 @@ void FrameTests::run() {
     testIndents();
     testParagraphSpacing();
     testLineHeights();
+    testDefaultParagraphStyles();
     testJustification();
     testJustificationWithNaNLevel();
     testJustificationWithTailIndent();
@@ -497,6 +498,102 @@ void FrameTests::testLineHeights() {
     setParagraph(f.text, TRAttributeMaximumLineHeight, 2000.0f);
     useText(f);
     frame = f.frame();
+    assert(isNear(TRComposedFrameGetHeight(frame), 2000.0f));
+    TRComposedFrameRelease(frame);
+}
+
+static TRAttribute floatDefault(TRAttributeType type, TRFloat TRAttributeValue::*member,
+    TRFloat value) {
+    TRAttribute attribute = {};
+    attribute.type = type;
+    attribute.value.*member = value;
+
+    return attribute;
+}
+
+/* Uses a text that only has its attributes as defaults, along with the typeface and size. */
+static void useDefaults(Fixture &f, const u16string &string, vector<TRAttribute> defaults) {
+    TRAttribute attribute = {};
+    attribute.type = TRAttributeTypeface;
+    attribute.value.typeface = f.typeface;
+    defaults.push_back(attribute);
+    defaults.push_back(floatDefault(TRAttributeTypeSize, &TRAttributeValue::typeSize, EmSize));
+
+    TRMutableTypesetterRef text = TRTypesetterCreateMutable(TRStringEncodingUTF16,
+        defaults.data(), defaults.size());
+    assert(text != nullptr);
+    TRTypesetterSetCodeUnits(text, string.data(), string.size());
+
+    TRTypesetterRelease(f.typesetter);
+    f.typesetter = text;
+    TRFrameResolverSetTypesetter(f.resolver, f.typesetter);
+}
+
+void FrameTests::testDefaultParagraphStyles() {
+    Fixture f(u"abc");
+    TRFrameResolverSetFrameSize(f.resolver, makeSize(3700.0f, 100000.0f));
+
+    const TRAttribute firstLineIndent = floatDefault(TRAttributeFirstLineHeadIndent,
+        &TRAttributeValue::firstLineHeadIndent, 100.0f);
+    const TRAttribute headIndent = floatDefault(TRAttributeHeadIndent,
+        &TRAttributeValue::headIndent, 300.0f);
+    useDefaults(f, u"abc abc", { firstLineIndent, headIndent });
+
+    TRComposedFrameRef frame = f.frame(0, 7);
+    assert(TRComposedFrameGetLineCount(frame) == 2);
+    assert(isNear(TRComposedLineGetOrigin(TRComposedFrameGetLine(frame, 0)).x, 100.0f));
+    assert(isNear(TRComposedLineGetOrigin(TRComposedFrameGetLine(frame, 1)).x, 300.0f));
+    TRComposedFrameRelease(frame);
+
+    TRAttribute lineCount = {};
+    lineCount.type = TRAttributeFirstIndentLineCount;
+    lineCount.value.firstIndentLineCount = 2;
+    useDefaults(f, u"abc abc", { firstLineIndent, headIndent, lineCount });
+    frame = f.frame(0, 7);
+    assert(isNear(TRComposedLineGetOrigin(TRComposedFrameGetLine(frame, 1)).x, 100.0f));
+    TRComposedFrameRelease(frame);
+
+    TRFrameResolverSetFrameSize(f.resolver, makeSize(3600.0f, 100000.0f));
+    TRFrameResolverSetTextAlignment(f.resolver, TRTextAlignmentTrailing);
+    useDefaults(f, u"abc abc", { floatDefault(TRAttributeTailIndent,
+        &TRAttributeValue::tailIndent, -200.0f) });
+    frame = f.frame(0, 7);
+    assert(TRComposedFrameGetLineCount(frame) == 2);
+    assert(isNear(TRComposedLineGetOrigin(TRComposedFrameGetLine(frame, 1)).x,
+        3400.0f - (A + B + C)));
+    TRComposedFrameRelease(frame);
+
+    TRFrameResolverSetFitsVertically(f.resolver, TRTrue);
+    useDefaults(f, u"abc\nabc", {
+        floatDefault(TRAttributeParagraphSpacing, &TRAttributeValue::paragraphSpacing, 100.0f),
+        floatDefault(TRAttributeParagraphSpacingBefore,
+            &TRAttributeValue::paragraphSpacingBefore, 50.0f)
+    });
+    frame = f.frame(0, 7);
+    assert(TRComposedFrameGetLineCount(frame) == 2);
+    assert(isNear(TRComposedLineGetOrigin(TRComposedFrameGetLine(frame, 1)).y,
+        Height + 150.0f + Ascent));
+    TRComposedFrameRelease(frame);
+
+    useDefaults(f, u"abc", {
+        floatDefault(TRAttributeLineHeightMultiple, &TRAttributeValue::lineHeightMultiple, 1.5f),
+        floatDefault(TRAttributeLineSpacing, &TRAttributeValue::lineSpacing, 10.0f)
+    });
+    frame = f.frame(0, 3);
+    TRComposedLineRef line = TRComposedFrameGetLine(frame, 0);
+    assert(isNear(TRComposedLineGetAscent(line), Ascent + Height / 2.0f));
+    assert(isNear(TRComposedLineGetLeading(line), 10.0f));
+    TRComposedFrameRelease(frame);
+
+    useDefaults(f, u"abc", { floatDefault(TRAttributeMinimumLineHeight,
+        &TRAttributeValue::minimumLineHeight, 3000.0f) });
+    frame = f.frame(0, 3);
+    assert(isNear(TRComposedFrameGetHeight(frame), 3000.0f));
+    TRComposedFrameRelease(frame);
+
+    useDefaults(f, u"abc", { floatDefault(TRAttributeMaximumLineHeight,
+        &TRAttributeValue::maximumLineHeight, 2000.0f) });
+    frame = f.frame(0, 3);
     assert(isNear(TRComposedFrameGetHeight(frame), 2000.0f));
     TRComposedFrameRelease(frame);
 }

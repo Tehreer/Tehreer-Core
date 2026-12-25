@@ -95,6 +95,29 @@ void AttributeRegistryTests::testDefaultConfig() {
     assert(other != nullptr);
     assert(other != config);
 
+    /* The given default is that of the texts of its config, beside the initial values. */
+    SBAttributeID headIndentID = AttributeRegistryGetAttributeID(TRAttributeHeadIndent);
+    SBAttributeID typeSizeID = AttributeRegistryGetAttributeID(TRAttributeTypeSize);
+
+    for (SBTextConfigRef each : { config, other }) {
+        SBMutableTextRef text = SBTextCreateMutable(SBStringEncodingUTF8, each);
+        SBTextAppendCodeUnits(text, "ab", 2);
+
+        const TRAttribute *typeSize = static_cast<const TRAttribute *>(
+            SBTextGetAttributeAtIndex(text, 0, typeSizeID, nullptr, nullptr));
+        const TRAttribute *headIndent = static_cast<const TRAttribute *>(
+            SBTextGetAttributeAtIndex(text, 0, headIndentID, nullptr, nullptr));
+
+        assert(typeSize != nullptr && typeSize->value.typeSize == 16.0f);
+        if (each == other) {
+            assert(headIndent != nullptr && headIndent->value.headIndent == 20.0f);
+        } else {
+            assert(headIndent == nullptr);
+        }
+
+        SBTextRelease(text);
+    }
+
     SBTextConfigRelease(other);
     SBTextConfigRelease(config);
 }
