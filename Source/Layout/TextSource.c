@@ -118,6 +118,45 @@ static SBBoolean CollectVisualRun(const SBRun *sbRun, void *info)
     return collector->isAdded;
 }
 
+/* Takes over a SheenBidi list and gives all that it has as a list of Core, or NULL. */
+static TRAttributeListRef CreateList(SBAttributeListRef sbList)
+{
+    TRAttributeListRef list = TRAttributeListCreate(sbList, NULL);
+
+    if (sbList) {
+        SBAttributeListRelease(sbList);
+    }
+
+    return list;
+}
+
+/*
+ * Creates the list of the registered attributes that a glyph run starting at the index has, or NULL
+ * if it has none or on failure. The list of SheenBidi is filled with all attributes of the index.
+ */
+static TRAttributeListRef CreateRunAttributes(TextSourceRef source, TRUInteger index,
+    SBAttributeListRef sbList)
+{
+    TRAttributeListRef list = NULL;
+    TRUInteger count;
+    TRUInteger itemIndex;
+
+    SBTextGetEffectiveAttributes(source->_sbText, index, NULL, sbList, NULL, NULL);
+    count = SBAttributeListGetCount(sbList);
+
+    /* Most runs have none, and are not to allocate for that. */
+    for (itemIndex = 0; itemIndex < count; itemIndex++) {
+        const TRAttribute *item = SBAttributeListGetTRAttribute(sbList, itemIndex);
+
+        if (AttributeRegistryIsUniformInRun(item)) {
+            list = TRAttributeListCreate(sbList, AttributeRegistryIsUniformInRun);
+            break;
+        }
+    }
+
+    return list;
+}
+
 /* Applies an attribute to what the text is painted with, if the attribute is about painting. */
 static void ApplyAttributeToPaint(GlyphRunPaint *paint, const TRAttribute *item)
 {
@@ -232,7 +271,7 @@ TR_INTERNAL TRAttributeListRef TextSourceCopyAttributes(TextSourceRef source, TR
         *length = (rangeOffset + rangeLength) - index;
     }
 
-    return TRAttributeListMake(sbList);
+    return CreateList(sbList);
 }
 
 TR_INTERNAL TRAttributeListRef TextSourceCopyParagraphAttributes(TextSourceRef source,
@@ -249,7 +288,7 @@ TR_INTERNAL TRAttributeListRef TextSourceCopyParagraphAttributes(TextSourceRef s
         SBTextGetEffectiveAttributes(source->_sbText, index, &ParagraphFilter, sbList, NULL, NULL);
     }
 
-    return TRAttributeListMake(sbList);
+    return CreateList(sbList);
 }
 
 TR_INTERNAL TRAttributeListRef TextSourceCopyDefaultPaintAttributes(TextSourceRef source)
@@ -260,7 +299,7 @@ TR_INTERNAL TRAttributeListRef TextSourceCopyDefaultPaintAttributes(TextSourceRe
         SBTextGetDefaultAttributes(source->_sbText, &PaintFilter, sbList);
     }
 
-    return TRAttributeListMake(sbList);
+    return CreateList(sbList);
 }
 
 TR_INTERNAL void TextSourceBeginEditing(TextSource *source)
@@ -617,11 +656,10 @@ TR_INTERNAL TRBoolean TextSourceAddVisualRuns(TextSourceRef source, TRUInteger s
 }
 
 TR_INTERNAL TRUInteger TextSourceGetPaint(TextSourceRef source, TRUInteger index,
-    GlyphRunPaint *paint)
+    SBAttributeListRef sbAttributes, GlyphRunPaint *paint)
 {
     TRUInteger length = 0;
     TRUInteger textLength = SBTextGetCodeUnitCount(source->_sbText);
-    SBAttributeListRef sbAttributes = SBAttributeListCreate();
 
     paint->flags = 0;
     paint->foregroundColor = 0;
@@ -631,27 +669,21 @@ TR_INTERNAL TRUInteger TextSourceGetPaint(TextSourceRef source, TRUInteger index
     paint->attributes = NULL;
 
     if (sbAttributes) {
-        TRAttributeListRef attributes = TRAttributeListMake(sbAttributes);
-        TRBoolean hasCustom = TRFalse;
         TRUInteger count;
         TRUInteger itemIndex;
 
         length = SBTextGetRunInfo(source->_sbText, index, textLength - index,
             SBTextRunBoundaryAttribute, &PaintFilter, NULL, NULL, sbAttributes);
-        count = TRAttributeListGetCount(attributes);
+        count = SBAttributeListGetCount(sbAttributes);
 
         for (itemIndex = 0; itemIndex < count; itemIndex++) {
-            const TRAttribute *item = TRAttributeListGetItem(attributes, itemIndex);
+            const TRAttribute *item = SBAttributeListGetTRAttribute(sbAttributes, itemIndex);
 
             ApplyAttributeToPaint(paint, item);
-            hasCustom = hasCustom || (item->type >= TRAttributeFirstCustom);
         }
 
-        /* The list retains the values, so it is kept for the run that needs them. */
-        if (hasCustom) {
-            paint->attributes = attributes;
-        } else {
-            TRAttributeListRelease(attributes);
+        if (AttributeRegistryHasCustom()) {
+            paint->attributes = CreateRunAttributes(source, index, sbAttributes);
         }
     }
 

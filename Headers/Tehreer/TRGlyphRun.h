@@ -18,6 +18,7 @@
 #define _TEHREER_GLYPH_RUN_H
 
 #include <Tehreer/TRAttribute.h>
+#include <Tehreer/TRAttributeList.h>
 #include <Tehreer/TRBase.h>
 #include <Tehreer/TRGeometry.h>
 #include <Tehreer/TRReplacement.h>
@@ -249,22 +250,22 @@ TR_PUBLIC TRBoolean TRGlyphRunGetDecorationColor(TRGlyphRunRef run, TRColor *dec
 TR_PUBLIC const void *TRGlyphRunGetUserData(TRGlyphRunRef run);
 
 /**
- * Returns the value of a registered attribute for the run, which is the one that the text sets, or
- * else the default one of the typesetter.
+ * Returns the registered attributes of the run, each with the value that the text sets, or else the
+ * default one of the typesetter. The list has those that hold one value over the whole run: the
+ * ones of `TRAttributeGroupShaping` and of `TRAttributeGroupPaint`, and the ones of a paragraph in
+ * any group. Their order is not specified. The built-in attributes have getters of their own. A run
+ * of a truncation token that Core makes has only the default ones of `TRAttributeGroupPaint`.
  *
- * The run of a replacement is not split where a value changes: it gives the value at its first
- * code unit, as it takes its paint from there.
+ * The run of a replacement is not split where a value changes: it has the values at its first code
+ * unit.
  *
  * @param run
  *      The glyph run.
- * @param type
- *      The type of the attribute, as for `TRAttributeRegisterCustom()`.
  * @return
- *      The value, or `NULL` if there is no attribute of the type, or the type is not that of a
- *      registered attribute of `TRAttributeGroupPaint`. The run keeps it with the `retain`
- *      callback, so it is valid as long as the run is.
+ *      The attributes, or `NULL` if the run has none. The list is not retained for the caller, and
+ *      stays valid as long as the run is. It keeps its values with the `retain` callbacks.
  */
-TR_PUBLIC const void *TRGlyphRunGetCustomValue(TRGlyphRunRef run, TRAttributeType type);
+TR_PUBLIC TRAttributeListRef TRGlyphRunGetAttributes(TRGlyphRunRef run);
 
 /**
  * Returns the distance from the baseline to the top of the run.

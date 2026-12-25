@@ -24,7 +24,6 @@
 #include <SheenBidi/SheenBidi.h>
 
 #include <Tehreer/TRAttribute.h>
-#include <Tehreer/TRAttributeList.h>
 #include <Tehreer/TRFontFeatures.h>
 #include <Tehreer/TRReplacement.h>
 #include <Tehreer/TRShapingEngine.h>
@@ -32,7 +31,6 @@
 #include <Tehreer/TRSheenBidi.h>
 #include <Tehreer/TRTypeface.h>
 
-#include <API/TRAttributeList.h>
 #include <API/TRBase.h>
 #include <API/TRFontFeatures.h>
 #include <Layout/ShapedParagraph.h>
@@ -197,15 +195,15 @@ static TRBoolean ShapeRun(ResolverContext *context, const UniformRun *run)
  * Gets the style of a uniform run from the attributes of its characters, which have the values of
  * the defaults where nothing is set.
  */
-static void ResolveStyle(TRAttributeListRef attributes, ShapingStyle *style)
+static void ResolveStyle(SBAttributeListRef attributes, ShapingStyle *style)
 {
-    TRUInteger count = TRAttributeListGetCount(attributes);
+    TRUInteger count = SBAttributeListGetCount(attributes);
     TRUInteger index;
 
     memset(style, 0, sizeof(ShapingStyle));
 
     for (index = 0; index < count; index++) {
-        ApplyAttribute(style, TRAttributeListGetItem(attributes, index));
+        ApplyAttribute(style, SBAttributeListGetTRAttribute(attributes, index));
     }
 
     if (style->typeSize < 0.0f) {
@@ -251,7 +249,7 @@ static TRBoolean ResolveParagraph(ResolverContext *context, SBTextRef sbText,
         runLength = SBTextGetRunInfo(sbText, runIndex, paragraphEnd - runIndex,
             SBTextRunBoundaryAll, filter, &level, &script, attributes);
 
-        ResolveStyle(TRAttributeListMake(attributes), &run.style);
+        ResolveStyle(attributes, &run.style);
 
         if (run.style.replacement) {
             runLength = GetReplacementLength(sbText, runIndex, paragraphEnd - runIndex);

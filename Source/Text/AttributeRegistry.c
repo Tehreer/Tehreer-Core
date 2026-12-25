@@ -554,6 +554,50 @@ TR_INTERNAL TRBoolean AttributeRegistryHasValue(const TRAttribute *attribute)
     return HasValue(attribute);
 }
 
+TR_INTERNAL const TRAttribute *SBAttributeListGetTRAttribute(SBAttributeListRef sbList,
+    TRUInteger index)
+{
+    const SBAttributeItem *item;
+
+    /* The index MUST be less than the count. */
+    TRAssert(index < SBAttributeListGetCount(sbList));
+
+    item = SBAttributeListGetItem(sbList, index);
+
+    /* The value is stored immediately after the ID, sized as sizeof(TRAttribute). */
+    return (const TRAttribute *)(&item->attributeID + 1);
+}
+
+TR_INTERNAL void AttributeRegistryRetainValue(const TRAttribute *attribute)
+{
+    RetainAttributeItem(attribute);
+}
+
+TR_INTERNAL void AttributeRegistryReleaseValue(const TRAttribute *attribute)
+{
+    ReleaseAttributeItem(attribute);
+}
+
+TR_INTERNAL TRBoolean AttributeRegistryHasCustom(void)
+{
+    return (ArrayGetCount(&CustomAttributes) > 0);
+}
+
+TR_INTERNAL TRBoolean AttributeRegistryIsUniformInRun(const TRAttribute *attribute)
+{
+    TRBoolean isUniform = TRFalse;
+
+    if (attribute->type >= TRAttributeFirstCustom) {
+        const TRCustomAttributeInfo *info = GetCustomInfo(attribute);
+
+        isUniform = (info->scope == TRAttributeScopeParagraph
+                     || info->group == TRAttributeGroupShaping
+                     || info->group == TRAttributeGroupPaint);
+    }
+
+    return isUniform;
+}
+
 TR_INTERNAL TRBoolean AttributeRegistryRegisterCustom(const TRCustomAttributeInfo *infos,
     TRUInteger count)
 {

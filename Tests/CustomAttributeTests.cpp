@@ -61,8 +61,10 @@ const TRAttributeType ParagraphType = TRAttributeFirstCustom + 3;
 const TRAttributeType ShapingType = TRAttributeFirstCustom + 4;
 /* Has no group. */
 const TRAttributeType QuietType = TRAttributeFirstCustom + 5;
+/* Has no group, and applies to paragraphs. */
+const TRAttributeType QuietParagraphType = TRAttributeFirstCustom + 6;
 /* Has a group of the owner. */
-const TRAttributeType OwnerType = TRAttributeFirstCustom + 6;
+const TRAttributeType OwnerType = TRAttributeFirstCustom + 7;
 /* The number of registered attributes, which is enough for names of more than one digit. */
 const TRUInteger RegisteredCount = 12;
 /* The first type that was not registered. */
@@ -159,8 +161,22 @@ bool isEqual(TRTypesetterRef first, TRTypesetterRef second) {
     return result == TRTrue;
 }
 
+/* The value of a registered attribute in the list of a run, or NULL. */
+const void *valueOfRun(TRGlyphRunRef run, TRAttributeType type) {
+    TRAttributeListRef list = TRGlyphRunGetAttributes(run);
+    const void *value = nullptr;
+
+    for (TRUInteger i = 0; list && i < TRAttributeListGetCount(list); i++) {
+        if (TRAttributeListGetItem(list, i)->type == type) {
+            value = TRAttributeListGetItem(list, i)->value.custom;
+        }
+    }
+
+    return value;
+}
+
 const Tag *tagOfRun(TRComposedLineRef line, TRUInteger runIndex, TRAttributeType type = LinkType) {
-    return tagOf(TRGlyphRunGetCustomValue(TRComposedLineGetGlyphRun(line, runIndex), type));
+    return tagOf(valueOfRun(TRComposedLineGetGlyphRun(line, runIndex), type));
 }
 
 }
@@ -202,6 +218,8 @@ void CustomAttributeTests::testRegister() {
     attributes[ShapingType - TRAttributeFirstCustom].group = TRAttributeGroupShaping;
     attributes[ShapingType - TRAttributeFirstCustom].equal = equalTags;
     attributes[QuietType - TRAttributeFirstCustom].group = TRAttributeGroupNone;
+    attributes[QuietParagraphType - TRAttributeFirstCustom].group = TRAttributeGroupNone;
+    attributes[QuietParagraphType - TRAttributeFirstCustom].scope = TRAttributeScopeParagraph;
     attributes[OwnerType - TRAttributeFirstCustom].group = OwnerGroup;
 
     /* A typesetter that could not be created does not count as one. */
@@ -299,8 +317,11 @@ void CustomAttributeTests::testGroups() {
         TRUInteger count = TRComposedLineGetGlyphRunCount(line);
 
         for (TRUInteger i = 0; i < count; i++) {
-            /* Only the values of painting are on the runs. */
-            assert(tagOfRun(line, i, ShapingType) == nullptr);
+            /* A run has the value of shaping that the text has where it starts. */
+            TRGlyphRunRef run = TRComposedLineGetGlyphRun(line, i);
+            const Tag *expected = nullptr;
+            readTag(text, TRGlyphRunGetStartIndex(run), &expected, nullptr, ShapingType);
+            assert(tagOfRun(line, i, ShapingType) == expected);
             assert(tagOfRun(line, i, QuietType) == nullptr);
             assert(tagOfRun(line, i, OwnerType) == nullptr);
         }
@@ -551,14 +572,19 @@ void CustomAttributeTests::testDefaultsOfLines() {
     assert(truncated != nullptr);
     TRTypesetterRelease(text);
 
-    auto check = [&](TRGlyphRunRef run, const Tag *linkTag, TRColor color, bool isUnderlined) {
+    auto check = [&](TRGlyphRunRef run, const Tag *linkTag, TRColor color, bool isUnderlined,
+                     bool isToken = false) {
         TRColor found = 0;
 
-        assert(tagOf(TRGlyphRunGetCustomValue(run, LinkType)) == linkTag);
-        assert(tagOf(TRGlyphRunGetCustomValue(run, ParagraphType)) == &paragraph);
-        /* Only the values of painting are given. */
-        assert(TRGlyphRunGetCustomValue(run, ShapingType) == nullptr);
-        assert(TRGlyphRunGetCustomValue(run, NoteType) == nullptr);
+        assert(tagOf(valueOfRun(run, LinkType)) == linkTag);
+        assert(tagOf(valueOfRun(run, ParagraphType)) == &paragraph);
+        /* Only registered values are given. A token has only the defaults of painting. */
+        TRUInteger count = (isToken ? 2 : 3);
+        TRAttributeListRef list = TRGlyphRunGetAttributes(run);
+        assert(list != nullptr && TRAttributeListGetCount(list) == count);
+        assert(TRAttributeListGetItem(list, count) == nullptr);
+        assert(tagOf(valueOfRun(run, ShapingType)) == (isToken ? nullptr : &shaping));
+        assert(valueOfRun(run, NoteType) == nullptr);
         assert(TRGlyphRunGetForegroundColor(run, &found) && found == color);
         assert(TRGlyphRunGetBackgroundColor(run, &found) && found == 8);
         assert(TRGlyphRunHasUnderline(run) == (isUnderlined ? TRTrue : TRFalse));
@@ -572,12 +598,18 @@ void CustomAttributeTests::testDefaultsOfLines() {
 
     /* The truncation token is painted with the defaults too. */
     TRUInteger last = TRComposedLineGetGlyphRunCount(truncated) - 1;
-    check(TRComposedLineGetGlyphRun(truncated, last), &link, 7, true);
-    check(TRComposedLineGetGlyphRun(token, 0), &link, 7, true);
+    check(TRComposedLineGetGlyphRun(truncated, last), &link, 7, true, true);
+    check(TRComposedLineGetGlyphRun(token, 0), &link, 7, true, true);
+
+    /* A list that is retained keeps its values after the run is gone. */
+    TRAttributeListRef kept = TRAttributeListRetain(
+        TRGlyphRunGetAttributes(TRComposedLineGetGlyphRun(line, 0)));
 
     TRComposedLineRelease(token);
     TRComposedLineRelease(truncated);
     TRComposedLineRelease(line);
+    assert(own.references > 0 && TRAttributeListGetCount(kept) == 3);
+    TRAttributeListRelease(kept);
     assert(link.references == 0 && own.references == 0);
     assert(paragraph.references == 0 && shaping.references == 0);
 
@@ -623,12 +655,29 @@ void CustomAttributeTests::testGlyphRuns() {
     Tag first(1), same(1), other(2);
     TRMutableTypesetterRef text = makeTestText(u"abc", typeface, 20.0f);
 
+    /* A run that has no registered attribute has no list. */
+    TRComposedLineRef bare = TRTypesetterCreateSimpleLine(text, 0, 3, 0.0f);
+    assert(TRGlyphRunGetAttributes(TRComposedLineGetGlyphRun(bare, 0)) == nullptr);
+    TRComposedLineRelease(bare);
+
+    /* Nor does one whose values may all change within a run. */
+    Tag alone(9);
+    setTag(text, 0, 3, &alone, QuietType);
+    bare = TRTypesetterCreateSimpleLine(text, 0, 3, 0.0f);
+    assert(TRGlyphRunGetAttributes(TRComposedLineGetGlyphRun(bare, 0)) == nullptr);
+    TRComposedLineRelease(bare);
+    assert(TRTypesetterRemoveAttribute(text, 0, 3, QuietType));
+
     setTag(text, 0, 1, &first);
     setTag(text, 1, 1, &same);
     setTag(text, 2, 1, &other);
-    Tag note(3), paragraph(4);
+    Tag note(3), paragraph(4), shaping(5), quiet(6), owner(7), quietParagraph(8);
     setTag(text, 1, 1, &note, NoteType);
     setTag(text, 0, 1, &paragraph, ParagraphType);
+    setTag(text, 1, 1, &shaping, ShapingType);
+    setTag(text, 1, 1, &quiet, QuietType);
+    setTag(text, 1, 1, &owner, OwnerType);
+    setTag(text, 2, 1, &quietParagraph, QuietParagraphType);
 
     TRTypesetterRef typesetter = TRTypesetterCreateCopy(text);
     TRComposedLineRef line = TRTypesetterCreateSimpleLine(typesetter, 0, 3, 0.0f);
@@ -647,9 +696,16 @@ void CustomAttributeTests::testGlyphRuns() {
     assert(tagOfRun(line, 0, NoteType) == nullptr);
     assert(tagOfRun(line, 1, NoteType) == &note);
 
-    /* A paragraph attribute of painting is on the runs too. */
+    /* A value of shaping is on its run, as are the ones of a paragraph on all of them. */
+    assert(tagOfRun(line, 0, ShapingType) == nullptr);
+    assert(tagOfRun(line, 1, ShapingType) == &shaping);
     assert(tagOfRun(line, 0, ParagraphType) == &paragraph);
     assert(tagOfRun(line, 2, ParagraphType) == &paragraph);
+    assert(tagOfRun(line, 0, QuietParagraphType) == &quietParagraph);
+    assert(tagOfRun(line, 1, QuietParagraphType) == &quietParagraph);
+
+    /* A value that may change within a run is not given: no group, or one of the owner. */
+    assert(tagOfRun(line, 1, QuietType) == nullptr && tagOfRun(line, 1, OwnerType) == nullptr);
 
     /* Types that the run has no value of. */
     assert(tagOfRun(line, 1, PlainType) == nullptr && tagOfRun(line, 1, UnknownType) == nullptr);
@@ -658,6 +714,8 @@ void CustomAttributeTests::testGlyphRuns() {
     TRComposedLineRelease(line);
     assert(first.references == 0 && same.references == 0 && other.references == 0);
     assert(note.references == 0 && paragraph.references == 0);
+    assert(shaping.references == 0 && quiet.references == 0 && owner.references == 0);
+    assert(quietParagraph.references == 0);
 
     TRTypefaceRelease(typeface);
 }

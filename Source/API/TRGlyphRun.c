@@ -902,26 +902,9 @@ const void *TRGlyphRunGetUserData(TRGlyphRunRef run)
     return run->userData;
 }
 
-const void *TRGlyphRunGetCustomValue(TRGlyphRunRef run, TRAttributeType type)
+TRAttributeListRef TRGlyphRunGetAttributes(TRGlyphRunRef run)
 {
-    const void *value = NULL;
-
-    /* A run keeps the values of painting only, as only those are the same over the whole of it. */
-    if (type >= TRAttributeFirstCustom && run->attributes) {
-        TRUInteger count = TRAttributeListGetCount(run->attributes);
-        TRUInteger index;
-
-        for (index = 0; index < count; index++) {
-            const TRAttribute *attribute = TRAttributeListGetItem(run->attributes, index);
-
-            if (attribute->type == type) {
-                value = attribute->value.custom;
-                break;
-            }
-        }
-    }
-
-    return value;
+    return run->attributes;
 }
 
 TRFloat TRGlyphRunGetAscent(TRGlyphRunRef run)

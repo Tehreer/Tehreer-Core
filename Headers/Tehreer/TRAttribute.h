@@ -96,7 +96,7 @@ typedef TRUInt8 TRAttributeScope;
 enum {
     TRAttributeGroupNone = 0,    /**< No group; the runs of lines do not depend on it. */
     TRAttributeGroupShaping = 1, /**< Text with different values is never shaped together. */
-    TRAttributeGroupPaint = 2    /**< Glyph runs never span a change, and give the value. */
+    TRAttributeGroupPaint = 2    /**< Glyph runs never span a change of the value. */
 };
 /**
  * A type to represent the group of an attribute, which is one of the `TRAttributeGroup*` constants

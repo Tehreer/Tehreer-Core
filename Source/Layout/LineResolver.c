@@ -96,15 +96,26 @@ static void ReleasePaint(GlyphRunPaint *paint)
     }
 }
 
+/* Returns the list that the paint queries of the line share, or NULL on failure. */
+static SBAttributeListRef GetQueryList(RunList *list)
+{
+    if (!list->attributes) {
+        list->attributes = SBAttributeListCreate();
+    }
+
+    return list->attributes;
+}
+
 /* A replacement is taken as a whole, and its room is decided by the layout width. */
 static TRUInteger AppendReplacementRun(TextSourceRef source, RunList *list,
     const RunCursor *run, TRUInteger insertIndex, TRUInteger start, TRUInteger end,
     TRBoolean isForwardRun, TRFloat layoutWidth)
 {
+    SBAttributeListRef queryList = GetQueryList(list);
     GlyphRunPaint paint;
     TextRunRef sizedRun;
 
-    TextSourceGetPaint(source, start, &paint);
+    TextSourceGetPaint(source, start, queryList, &paint);
     sizedRun = TextRunCreateForLayoutWidth(run->textRun, layoutWidth);
 
     if (sizedRun) {
@@ -130,13 +141,14 @@ static TRUInteger AppendPaintedRuns(TextSourceRef source, RunList *list,
     TRBoolean isForwardRun)
 {
     TRUInteger spanStart = start;
+    SBAttributeListRef queryList = GetQueryList(list);
 
     while (spanStart < end) {
         GlyphRunPaint paint;
         TRUInteger spanLength;
         TRUInteger spanEnd;
 
-        spanLength = TextSourceGetPaint(source, spanStart, &paint);
+        spanLength = TextSourceGetPaint(source, spanStart, queryList, &paint);
         spanEnd = spanStart + spanLength;
 
         if (spanLength == 0 || spanEnd > end) {
@@ -537,6 +549,7 @@ static TRBoolean JustifyRun(TextSourceRef source, RunList *list, TRUInteger runI
 TR_INTERNAL void RunListInitialize(RunList *list)
 {
     ArrayInitialize(&list->runs, sizeof(TRGlyphRun *));
+    list->attributes = NULL;
     list->hasFailed = TRFalse;
 }
 
@@ -552,6 +565,12 @@ TR_INTERNAL void RunListFinalize(RunList *list)
     }
 
     ArrayFinalize(&list->runs);
+
+    if (list->attributes) {
+        SBAttributeListRelease(list->attributes);
+        list->attributes = NULL;
+    }
+
     list->hasFailed = TRFalse;
 }
 

@@ -22,11 +22,21 @@
 #include <Tehreer/TRAttributeList.h>
 
 #include <API/TRBase.h>
+#include <Core/Object.h>
+
+/* A list has its own copies of the attributes, whose values it retains. */
+typedef struct _TRAttributeList {
+    ObjectBase _base;
+    TRAttribute *items;
+    TRUInteger count;
+} TRAttributeList;
 
 /*
- * An attribute list is a list of SheenBidi whose items hold attributes of Core, so a list of
- * SheenBidi is a list of Core and the other way round. The reference is only converted.
+ * Creates a list of the attributes of a SheenBidi list that `isIncluded` accepts, or of all of them
+ * if it is NULL. The list does not depend on the SheenBidi list after. Returns NULL on failure, or
+ * if the SheenBidi list is NULL.
  */
-TR_INTERNAL TRAttributeListRef TRAttributeListMake(SBAttributeListRef sbList);
+TR_INTERNAL TRAttributeListRef TRAttributeListCreate(SBAttributeListRef sbList,
+    TRBoolean (*isIncluded)(const TRAttribute *attribute));
 
 #endif

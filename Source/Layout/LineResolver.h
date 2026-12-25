@@ -17,6 +17,8 @@
 #ifndef _TEHREER_LAYOUT_LINE_RESOLVER_H
 #define _TEHREER_LAYOUT_LINE_RESOLVER_H
 
+#include <SheenBidi/SBAttributeList.h>
+
 #include <Tehreer/TRBase.h>
 #include <Tehreer/TRTypesetter.h>
 
@@ -29,6 +31,7 @@
 /* A growable list of glyph runs, which owns the references that it holds. */
 typedef struct _RunList {
     Array runs;
+    SBAttributeListRef attributes;  /* Serves every paint query; NULL until the first one. */
     TRBoolean hasFailed;
 } RunList;
 

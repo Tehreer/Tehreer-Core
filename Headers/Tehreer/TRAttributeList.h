@@ -23,7 +23,8 @@
 TR_EXTERN_C_BEGIN
 
 /**
- * Opaque reference to an immutable list of attributes, as the ones that a text has at an index.
+ * Opaque reference to an immutable list of attributes, as the ones that a text has at an index or
+ * that a glyph run has.
  */
 typedef const struct _TRAttributeList *TRAttributeListRef;
 

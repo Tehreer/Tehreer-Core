@@ -18,6 +18,7 @@
 #define _TEHREER_TEXT_ATTRIBUTE_REGISTRY_H
 
 #include <SheenBidi/SBAttributeInfo.h>
+#include <SheenBidi/SBAttributeList.h>
 #include <SheenBidi/SBAttributeRegistry.h>
 #include <SheenBidi/SBTextConfig.h>
 
@@ -51,6 +52,35 @@ TR_INTERNAL SBAttributeID AttributeRegistryGetAttributeID(TRAttributeType type);
  * replacement or set of font features does not. A `NULL` value of a registered attribute is one.
  */
 TR_INTERNAL TRBoolean AttributeRegistryHasValue(const TRAttribute *attribute);
+
+/**
+ * An extension of `SBAttributeList` for the lists of texts that use the registry, whose values are
+ * attributes of Core. Returns the attribute at the index, which MUST be less than the count.
+ */
+TR_INTERNAL const TRAttribute *SBAttributeListGetTRAttribute(SBAttributeListRef sbList,
+    TRUInteger index);
+
+/**
+ * Retains the value of an attribute of the registry, as a text does for the one that it keeps.
+ */
+TR_INTERNAL void AttributeRegistryRetainValue(const TRAttribute *attribute);
+
+/**
+ * Releases what `AttributeRegistryRetainValue()` retained.
+ */
+TR_INTERNAL void AttributeRegistryReleaseValue(const TRAttribute *attribute);
+
+/**
+ * Returns whether the owner registered any attribute.
+ */
+TR_INTERNAL TRBoolean AttributeRegistryHasCustom(void);
+
+/**
+ * Returns whether the attribute is a registered one that has a single value over any glyph run,
+ * which is one of a paragraph, or one of the shaping or the paint group as a change of it ends a
+ * run. The type MUST be that of an attribute of the registry.
+ */
+TR_INTERNAL TRBoolean AttributeRegistryIsUniformInRun(const TRAttribute *attribute);
 
 /**
  * Adds the attributes of the owner to the process-wide attribute registry, creating it with them.
