@@ -258,7 +258,9 @@ static void LoadParagraphStyle(FrameContext *context, TRTypesetterRef typesetter
         TRUInteger itemIndex;
 
         for (itemIndex = 0; itemIndex < count; itemIndex++) {
-            ApplyParagraphAttribute(style, TRAttributeListGetItem(list, itemIndex));
+            const TRAttribute *attribute = TRAttributeListGetItem(list, itemIndex);
+
+            ApplyParagraphAttribute(style, attribute);
         }
 
         TRAttributeListRelease(list);

@@ -659,7 +659,6 @@ TR_INTERNAL TRUInteger TextSourceGetPaint(TextSourceRef source, TRUInteger index
     SBAttributeListRef sbAttributes, GlyphRunPaint *paint)
 {
     TRUInteger length = 0;
-    TRUInteger textLength = SBTextGetCodeUnitCount(source->_sbText);
 
     paint->flags = 0;
     paint->foregroundColor = 0;
@@ -669,6 +668,7 @@ TR_INTERNAL TRUInteger TextSourceGetPaint(TextSourceRef source, TRUInteger index
     paint->attributes = NULL;
 
     if (sbAttributes) {
+        TRUInteger textLength = SBTextGetCodeUnitCount(source->_sbText);
         TRUInteger count;
         TRUInteger itemIndex;
 

@@ -203,7 +203,9 @@ static void ResolveStyle(SBAttributeListRef attributes, ShapingStyle *style)
     memset(style, 0, sizeof(ShapingStyle));
 
     for (index = 0; index < count; index++) {
-        ApplyAttribute(style, SBAttributeListGetTRAttribute(attributes, index));
+        const TRAttribute *item = SBAttributeListGetTRAttribute(attributes, index);
+
+        ApplyAttribute(style, item);
     }
 
     if (style->typeSize < 0.0f) {

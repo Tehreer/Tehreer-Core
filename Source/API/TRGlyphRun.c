@@ -327,8 +327,10 @@ static void PlanGlyphClips(TRGlyphRunRef glyphRun, TRRendererRef renderer, TRPoi
     GlyphExtent extent, GlyphClips *clips)
 {
     TRFloat scale = renderer->renderScale;
-    TRRect inkBox = TRRendererComputeRunInkBox(renderer, TRGlyphRunGetGlyphIDsPtr(glyphRun),
-        TRGlyphRunGetGlyphOffsetsPtr(glyphRun), TRGlyphRunGetAdvances(glyphRun),
+    const TRGlyphID *glyphIDs = TRGlyphRunGetGlyphIDsPtr(glyphRun);
+    const TRPoint *glyphOffsets = TRGlyphRunGetGlyphOffsetsPtr(glyphRun);
+    const TRFloat *glyphAdvances = TRGlyphRunGetAdvances(glyphRun);
+    TRRect inkBox = TRRendererComputeRunInkBox(renderer, glyphIDs, glyphOffsets, glyphAdvances,
         glyphRun->glyphCount);
     TRFloat inkLeft = baseline.x + extent.left + inkBox.origin.x;
     TRFloat inkRight = inkLeft + inkBox.size.width;

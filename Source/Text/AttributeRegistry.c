@@ -108,14 +108,22 @@ static const TRCustomAttributeInfo *GetCustomInfo(const TRAttribute *item)
     return &customAttribute->info;
 }
 
-/* Returns whether two values of an attribute of the owner are equal; `NULL` equals only `NULL`. */
-static SBBoolean EqualCustomValues(const TRCustomAttributeInfo *info, const void *first,
-    const void *second)
+/*
+ * Returns whether two items of the same attribute of the owner have equal values, where a `NULL`
+ * value equals only `NULL`.
+ */
+static SBBoolean EqualCustomValues(const TRAttribute *firstItem, const TRAttribute *secondItem)
 {
+    const void *first = firstItem->value.custom;
+    const void *second = secondItem->value.custom;
     SBBoolean isEqual = (first == second);
 
-    if (!isEqual && first && second && info->equal) {
-        isEqual = (info->equal(first, second) != TRFalse);
+    if (!isEqual && first && second) {
+        const TRCustomAttributeInfo *info = GetCustomInfo(firstItem);
+
+        if (info->equal) {
+            isEqual = (info->equal(first, second) != TRFalse);
+        }
     }
 
     return isEqual;
@@ -229,8 +237,7 @@ static SBBoolean EqualAttributeItem(const void *firstPtr, const void *secondPtr)
             isEqual = firstItem->value.lineSpacing == secondItem->value.lineSpacing;
             break;
         default:
-            isEqual = EqualCustomValues(GetCustomInfo(firstItem), firstItem->value.custom,
-                                        secondItem->value.custom);
+            isEqual = EqualCustomValues(firstItem, secondItem);
             break;
         }
     }
