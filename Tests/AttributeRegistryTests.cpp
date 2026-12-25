@@ -139,6 +139,14 @@ static const AttributeSpec Specs[] = {
     { TRAttributeBaselineOffset, "BaselineOffset", Shaping, SBAttributeScopeCharacter },
     { TRAttributeObliqueness, "Obliqueness", Shaping, SBAttributeScopeCharacter },
     { TRAttributeReplacement, "Replacement", Shaping, SBAttributeScopeCharacter },
+    { TRAttributeLanguage, "Language", Shaping, SBAttributeScopeCharacter },
+    { TRAttributeFontFeatures, "FontFeatures", Shaping, SBAttributeScopeCharacter },
+    { TRAttributeForegroundColor, "ForegroundColor", Paint, SBAttributeScopeCharacter },
+    { TRAttributeUserData, "UserData", Paint, SBAttributeScopeCharacter },
+    { TRAttributeBackgroundColor, "BackgroundColor", Paint, SBAttributeScopeCharacter },
+    { TRAttributeUnderline, "Underline", Paint, SBAttributeScopeCharacter },
+    { TRAttributeStrikethrough, "Strikethrough", Paint, SBAttributeScopeCharacter },
+    { TRAttributeDecorationColor, "DecorationColor", Paint, SBAttributeScopeCharacter },
     { TRAttributeTextAlignment, "TextAlignment", None, SBAttributeScopeParagraph },
     { TRAttributeFirstLineHeadIndent, "FirstLineHeadIndent", None, SBAttributeScopeParagraph },
     { TRAttributeHeadIndent, "HeadIndent", None, SBAttributeScopeParagraph },
@@ -149,22 +157,17 @@ static const AttributeSpec Specs[] = {
     { TRAttributeLineHeightMultiple, "LineHeightMultiple", None, SBAttributeScopeParagraph },
     { TRAttributeMinimumLineHeight, "MinimumLineHeight", None, SBAttributeScopeParagraph },
     { TRAttributeMaximumLineHeight, "MaximumLineHeight", None, SBAttributeScopeParagraph },
-    { TRAttributeLineSpacing, "LineSpacing", None, SBAttributeScopeParagraph },
-    { TRAttributeForegroundColor, "ForegroundColor", Paint, SBAttributeScopeCharacter },
-    { TRAttributeUserData, "UserData", Paint, SBAttributeScopeCharacter },
-    { TRAttributeLanguage, "Language", Shaping, SBAttributeScopeCharacter },
-    { TRAttributeFontFeatures, "FontFeatures", Shaping, SBAttributeScopeCharacter },
-    { TRAttributeBackgroundColor, "BackgroundColor", Paint, SBAttributeScopeCharacter },
-    { TRAttributeUnderline, "Underline", Paint, SBAttributeScopeCharacter },
-    { TRAttributeStrikethrough, "Strikethrough", Paint, SBAttributeScopeCharacter },
-    { TRAttributeDecorationColor, "DecorationColor", Paint, SBAttributeScopeCharacter }
+    { TRAttributeLineSpacing, "LineSpacing", None, SBAttributeScopeParagraph }
 };
 constexpr size_t SpecCount = sizeof(Specs) / sizeof(Specs[0]);
 
 void AttributeRegistryTests::testAllAttributeTypes() {
-    /* The types are numbered from one without gaps. */
-    for (size_t i = 0; i < SpecCount; i++) {
+    /* The types of each scope are numbered without gaps, from one and from 0x80. */
+    for (size_t i = 0; i < 15; i++) {
         assert(Specs[i].type == i + 1);
+    }
+    for (size_t i = 15; i < SpecCount; i++) {
+        assert(Specs[i].type == 0x80 + (i - 15));
     }
 
     SBMutableTextRef text = SBTextCreateMutable(SBStringEncodingUTF8,

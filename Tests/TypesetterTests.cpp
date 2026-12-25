@@ -1382,7 +1382,8 @@ void TypesetterTests::testUnequalAttributes() {
     addFloats(TRAttributeLineSpacing, &TRAttributeValue::lineSpacing);
 
     /* Every type of attribute is covered. */
-    assert(pairs.size() == TRAttributeDecorationColor);
+    assert(pairs.size() == TRAttributeDecorationColor
+                           + (TRAttributeLineSpacing - TRAttributeTextAlignment + 1));
 
     TRMutableTypesetterRef plain = makeTestText(u"ab c\ndef");
 

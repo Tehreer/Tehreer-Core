@@ -25,40 +25,42 @@
 TR_EXTERN_C_BEGIN
 
 /**
- * The type of an attribute. The attributes of the first group apply to the exact range they are
- * set on, while the paragraph attributes of the second group apply to every paragraph that the
- * range touches.
+ * The type of an attribute. The character attributes apply to the exact range they are set on,
+ * while the paragraph attributes apply to every paragraph that the range touches. The numbers after
+ * the character and the paragraph attributes are left for the attributes of later versions.
  */
 enum {
-    /* Run attributes */
+    /* Character attributes that the text is shaped by */
     TRAttributeTypeface = 1,                /**< The typeface of the text. */
-    TRAttributeTypeSize = 2,               /**< The size of the em square. */
+    TRAttributeTypeSize = 2,                /**< The size of the em square. */
     TRAttributeScaleX = 3,                  /**< Horizontal scale of the glyphs; 1.0 by default. */
     TRAttributeScaleY = 4,                  /**< Vertical scale of the glyphs; 1.0 by default. */
     TRAttributeBaselineOffset = 5,          /**< Distance to raise the text above its baseline. */
     TRAttributeObliqueness = 6,             /**< Skew of the glyphs. It keeps runs apart. */
     TRAttributeReplacement = 7,             /**< Content that replaces the text of the range. */
-    TRAttributeForegroundColor = 19,        /**< The color that the text is painted with. */
-    TRAttributeUserData = 20,               /**< Opaque data of the owner; see below. */
-    TRAttributeLanguage = 21,               /**< OpenType language tag of the text; see below. */
-    TRAttributeFontFeatures = 22,           /**< OpenType feature settings; see below. */
-    TRAttributeBackgroundColor = 23,        /**< The color that is filled behind the text. */
-    TRAttributeUnderline = 24,              /**< Whether a line is drawn below the text. */
-    TRAttributeStrikethrough = 25,          /**< Whether a line is drawn through the text. */
-    TRAttributeDecorationColor = 26,        /**< The color of the underline and strikethrough. */
+    TRAttributeLanguage = 8,                /**< OpenType language tag of the text; see below. */
+    TRAttributeFontFeatures = 9,            /**< OpenType feature settings; see below. */
+
+    /* Character attributes that the text is painted with */
+    TRAttributeForegroundColor = 10,        /**< The color that the text is painted with. */
+    TRAttributeUserData = 11,               /**< Opaque data of the owner; see below. */
+    TRAttributeBackgroundColor = 12,        /**< The color that is filled behind the text. */
+    TRAttributeUnderline = 13,              /**< Whether a line is drawn below the text. */
+    TRAttributeStrikethrough = 14,          /**< Whether a line is drawn through the text. */
+    TRAttributeDecorationColor = 15,        /**< The color of the underline and strikethrough. */
 
     /* Paragraph attributes */
-    TRAttributeTextAlignment = 8,           /**< The alignment of the lines. */
-    TRAttributeFirstLineHeadIndent = 9,     /**< Indent of the lines before the head indent. */
-    TRAttributeHeadIndent = 10,             /**< Indent of the other lines at the leading edge. */
-    TRAttributeTailIndent = 11,             /**< Indent at the trailing edge; see below. */
-    TRAttributeFirstIndentLineCount = 12,   /**< Number of lines that use the first line indent. */
-    TRAttributeParagraphSpacingBefore = 13, /**< Space before the paragraph. */
-    TRAttributeParagraphSpacing = 14,       /**< Space after the paragraph. */
-    TRAttributeLineHeightMultiple = 15,     /**< Factor that scales the height of the lines. */
-    TRAttributeMinimumLineHeight = 16,      /**< Least height of a line. */
-    TRAttributeMaximumLineHeight = 17,      /**< Greatest height of a line. */
-    TRAttributeLineSpacing = 18             /**< Extra space added below each line. */
+    TRAttributeTextAlignment = 0x80,        /**< The alignment of the lines. */
+    TRAttributeFirstLineHeadIndent = 0x81,  /**< Indent of the lines before the head indent. */
+    TRAttributeHeadIndent = 0x82,           /**< Indent of the other lines at the leading edge. */
+    TRAttributeTailIndent = 0x83,           /**< Indent at the trailing edge; see below. */
+    TRAttributeFirstIndentLineCount = 0x84, /**< Number of lines that use the first line indent. */
+    TRAttributeParagraphSpacingBefore = 0x85, /**< Space before the paragraph. */
+    TRAttributeParagraphSpacing = 0x86,     /**< Space after the paragraph. */
+    TRAttributeLineHeightMultiple = 0x87,   /**< Factor that scales the height of the lines. */
+    TRAttributeMinimumLineHeight = 0x88,    /**< Least height of a line. */
+    TRAttributeMaximumLineHeight = 0x89,    /**< Greatest height of a line. */
+    TRAttributeLineSpacing = 0x8A           /**< Extra space added below each line. */
 };
 /**
  * A type to represent the type of an attribute, which is one of the `TRAttribute*` constants above
@@ -119,14 +121,14 @@ typedef union _TRAttributeValue {
     TRFloat baselineOffset;             /**< Value of `TRAttributeBaselineOffset`. */
     TRFloat obliqueness;                /**< Value of `TRAttributeObliqueness`. */
     TRReplacementRef replacement;       /**< Value of `TRAttributeReplacement`. */
+    TRTag language;                     /**< Value of `TRAttributeLanguage`. */
+    TRFontFeaturesRef fontFeatures;     /**< Value of `TRAttributeFontFeatures`. */
     TRColor foregroundColor;            /**< Value of `TRAttributeForegroundColor`. */
+    const void *userData;               /**< Value of `TRAttributeUserData`. */
     TRColor backgroundColor;            /**< Value of `TRAttributeBackgroundColor`. */
     TRBoolean underline;                /**< Value of `TRAttributeUnderline`. */
     TRBoolean strikethrough;            /**< Value of `TRAttributeStrikethrough`. */
     TRColor decorationColor;            /**< Value of `TRAttributeDecorationColor`. */
-    const void *userData;               /**< Value of `TRAttributeUserData`. */
-    TRTag language;                     /**< Value of `TRAttributeLanguage`. */
-    TRFontFeaturesRef fontFeatures;     /**< Value of `TRAttributeFontFeatures`. */
     TRTextAlignment textAlignment;      /**< Value of `TRAttributeTextAlignment`. */
     TRFloat firstLineHeadIndent;        /**< Value of `TRAttributeFirstLineHeadIndent`. */
     TRFloat headIndent;                 /**< Value of `TRAttributeHeadIndent`. */

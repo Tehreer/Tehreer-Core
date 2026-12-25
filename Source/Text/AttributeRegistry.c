@@ -26,7 +26,9 @@
 
 #include "AttributeRegistry.h"
 
-#define AttributeCount  26
+#define CharacterAttributeCount     15
+#define ParagraphAttributeCount     11
+#define AttributeCount              (CharacterAttributeCount + ParagraphAttributeCount)
 
 typedef struct _AttributeDescription {
     const char *name;
@@ -34,15 +36,23 @@ typedef struct _AttributeDescription {
     SBAttributeScope scope;
 } AttributeDescription;
 
-/* The descriptions are in the order of the attribute types, which start from one. */
+/* The character attributes, followed by the paragraph ones, each in the order of their types. */
 static const AttributeDescription AttributeDescriptions[AttributeCount] = {
     { "Typeface",               AttributeGroupShaping,  SBAttributeScopeCharacter },
-    { "TypeSize",              AttributeGroupShaping,  SBAttributeScopeCharacter },
+    { "TypeSize",               AttributeGroupShaping,  SBAttributeScopeCharacter },
     { "ScaleX",                 AttributeGroupShaping,  SBAttributeScopeCharacter },
     { "ScaleY",                 AttributeGroupShaping,  SBAttributeScopeCharacter },
     { "BaselineOffset",         AttributeGroupShaping,  SBAttributeScopeCharacter },
     { "Obliqueness",            AttributeGroupShaping,  SBAttributeScopeCharacter },
     { "Replacement",            AttributeGroupShaping,  SBAttributeScopeCharacter },
+    { "Language",               AttributeGroupShaping,  SBAttributeScopeCharacter },
+    { "FontFeatures",           AttributeGroupShaping,  SBAttributeScopeCharacter },
+    { "ForegroundColor",        AttributeGroupPaint,    SBAttributeScopeCharacter },
+    { "UserData",               AttributeGroupPaint,    SBAttributeScopeCharacter },
+    { "BackgroundColor",        AttributeGroupPaint,    SBAttributeScopeCharacter },
+    { "Underline",              AttributeGroupPaint,    SBAttributeScopeCharacter },
+    { "Strikethrough",          AttributeGroupPaint,    SBAttributeScopeCharacter },
+    { "DecorationColor",        AttributeGroupPaint,    SBAttributeScopeCharacter },
     { "TextAlignment",          SBAttributeGroupNone,   SBAttributeScopeParagraph },
     { "FirstLineHeadIndent",    SBAttributeGroupNone,   SBAttributeScopeParagraph },
     { "HeadIndent",             SBAttributeGroupNone,   SBAttributeScopeParagraph },
@@ -53,19 +63,11 @@ static const AttributeDescription AttributeDescriptions[AttributeCount] = {
     { "LineHeightMultiple",     SBAttributeGroupNone,   SBAttributeScopeParagraph },
     { "MinimumLineHeight",      SBAttributeGroupNone,   SBAttributeScopeParagraph },
     { "MaximumLineHeight",      SBAttributeGroupNone,   SBAttributeScopeParagraph },
-    { "LineSpacing",            SBAttributeGroupNone,   SBAttributeScopeParagraph },
-    { "ForegroundColor",        AttributeGroupPaint,    SBAttributeScopeCharacter },
-    { "UserData",               AttributeGroupPaint,    SBAttributeScopeCharacter },
-    { "Language",               AttributeGroupShaping,  SBAttributeScopeCharacter },
-    { "FontFeatures",           AttributeGroupShaping,  SBAttributeScopeCharacter },
-    { "BackgroundColor",        AttributeGroupPaint,    SBAttributeScopeCharacter },
-    { "Underline",              AttributeGroupPaint,    SBAttributeScopeCharacter },
-    { "Strikethrough",          AttributeGroupPaint,    SBAttributeScopeCharacter },
-    { "DecorationColor",        AttributeGroupPaint,    SBAttributeScopeCharacter }
+    { "LineSpacing",            SBAttributeGroupNone,   SBAttributeScopeParagraph }
 };
 
 static AttributeRegistry GlobalAttributeRegistry;
-static SBAttributeID AttributeIDs[AttributeCount + 1];
+static SBAttributeID AttributeIDs[AttributeCount];
 
 static SBBoolean EqualAttributeItem(const void *firstPtr, const void *secondPtr)
 {
@@ -97,6 +99,31 @@ static SBBoolean EqualAttributeItem(const void *firstPtr, const void *secondPtr)
             break;
         case TRAttributeReplacement:
             isEqual = firstItem->value.replacement == secondItem->value.replacement;
+            break;
+        case TRAttributeLanguage:
+            isEqual = firstItem->value.language == secondItem->value.language;
+            break;
+        case TRAttributeFontFeatures:
+            isEqual = TRFontFeaturesIsEqual(firstItem->value.fontFeatures,
+                                            secondItem->value.fontFeatures);
+            break;
+        case TRAttributeForegroundColor:
+            isEqual = firstItem->value.foregroundColor == secondItem->value.foregroundColor;
+            break;
+        case TRAttributeUserData:
+            isEqual = firstItem->value.userData == secondItem->value.userData;
+            break;
+        case TRAttributeBackgroundColor:
+            isEqual = firstItem->value.backgroundColor == secondItem->value.backgroundColor;
+            break;
+        case TRAttributeUnderline:
+            isEqual = firstItem->value.underline == secondItem->value.underline;
+            break;
+        case TRAttributeStrikethrough:
+            isEqual = firstItem->value.strikethrough == secondItem->value.strikethrough;
+            break;
+        case TRAttributeDecorationColor:
+            isEqual = firstItem->value.decorationColor == secondItem->value.decorationColor;
             break;
         case TRAttributeTextAlignment:
             isEqual = firstItem->value.textAlignment == secondItem->value.textAlignment;
@@ -132,31 +159,6 @@ static SBBoolean EqualAttributeItem(const void *firstPtr, const void *secondPtr)
             break;
         case TRAttributeLineSpacing:
             isEqual = firstItem->value.lineSpacing == secondItem->value.lineSpacing;
-            break;
-        case TRAttributeForegroundColor:
-            isEqual = firstItem->value.foregroundColor == secondItem->value.foregroundColor;
-            break;
-        case TRAttributeBackgroundColor:
-            isEqual = firstItem->value.backgroundColor == secondItem->value.backgroundColor;
-            break;
-        case TRAttributeUnderline:
-            isEqual = firstItem->value.underline == secondItem->value.underline;
-            break;
-        case TRAttributeStrikethrough:
-            isEqual = firstItem->value.strikethrough == secondItem->value.strikethrough;
-            break;
-        case TRAttributeDecorationColor:
-            isEqual = firstItem->value.decorationColor == secondItem->value.decorationColor;
-            break;
-        case TRAttributeUserData:
-            isEqual = firstItem->value.userData == secondItem->value.userData;
-            break;
-        case TRAttributeLanguage:
-            isEqual = firstItem->value.language == secondItem->value.language;
-            break;
-        case TRAttributeFontFeatures:
-            isEqual = TRFontFeaturesIsEqual(firstItem->value.fontFeatures,
-                                            secondItem->value.fontFeatures);
             break;
         }
     }
@@ -219,7 +221,7 @@ static void InitializeAttributeRegistry(void)
          * lookup.
          */
         for (index = 0; index < AttributeCount; index++) {
-            AttributeIDs[index + 1] = SBAttributeRegistryGetAttributeID(internalRegistry,
+            AttributeIDs[index] = SBAttributeRegistryGetAttributeID(internalRegistry,
                 AttributeDescriptions[index].name);
         }
 
@@ -234,14 +236,30 @@ static void TryLazyInitializeAttributeRegistry(void)
     OnceExecute(&once, InitializeAttributeRegistry);
 }
 
+/* Returns the index of a built-in attribute, or their count if the type is not of one. */
+static TRUInteger GetBuiltInIndex(TRAttributeType type)
+{
+    TRUInteger index = AttributeCount;
+
+    if (type >= TRAttributeTypeface && type <= CharacterAttributeCount) {
+        index = type - TRAttributeTypeface;
+    } else if (type >= TRAttributeTextAlignment
+            && type - TRAttributeTextAlignment < ParagraphAttributeCount) {
+        index = CharacterAttributeCount + (type - TRAttributeTextAlignment);
+    }
+
+    return index;
+}
+
 TR_INTERNAL SBAttributeID AttributeRegistryGetAttributeID(TRAttributeType type)
 {
     SBAttributeID attributeID = SBAttributeIDNone;
+    TRUInteger index = GetBuiltInIndex(type);
 
     TryLazyInitializeAttributeRegistry();
 
-    if (type >= 1 && type <= AttributeCount) {
-        attributeID = AttributeIDs[type];
+    if (index < AttributeCount) {
+        attributeID = AttributeIDs[index];
     }
 
     return attributeID;
