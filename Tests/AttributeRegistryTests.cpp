@@ -169,7 +169,6 @@ static const AttributeSpec Specs[] = {
     { TRAttributeLanguage, "Language", Shaping, SBAttributeScopeCharacter },
     { TRAttributeFontFeatures, "FontFeatures", Shaping, SBAttributeScopeCharacter },
     { TRAttributeForegroundColor, "ForegroundColor", Paint, SBAttributeScopeCharacter },
-    { TRAttributeUserData, "UserData", Paint, SBAttributeScopeCharacter },
     { TRAttributeBackgroundColor, "BackgroundColor", Paint, SBAttributeScopeCharacter },
     { TRAttributeUnderline, "Underline", Paint, SBAttributeScopeCharacter },
     { TRAttributeStrikethrough, "Strikethrough", Paint, SBAttributeScopeCharacter },
@@ -190,11 +189,11 @@ constexpr size_t SpecCount = sizeof(Specs) / sizeof(Specs[0]);
 
 void AttributeRegistryTests::testAllAttributeTypes() {
     /* The types of each scope are numbered without gaps, from one and from 0x80. */
-    for (size_t i = 0; i < 15; i++) {
+    for (size_t i = 0; i < 14; i++) {
         assert(Specs[i].type == i + 1);
     }
-    for (size_t i = 15; i < SpecCount; i++) {
-        assert(Specs[i].type == 0x80 + (i - 15));
+    for (size_t i = 14; i < SpecCount; i++) {
+        assert(Specs[i].type == 0x80 + (i - 14));
     }
 
     SBMutableTextRef text = SBTextCreateMutable(SBStringEncodingUTF8,

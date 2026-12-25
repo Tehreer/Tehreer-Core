@@ -398,8 +398,7 @@ TR_PUBLIC TRBoolean TRTypesetterReplaceCodeUnits(TRMutableTypesetterRef typesett
  * Applies the specified attribute with the given value to the range of code units. If the attribute
  * already exists in parts of the range, those values are replaced. The attribute is copied. The
  * text retains the typeface, replacement or font features that the attribute holds, and keeps the
- * value of a registered attribute with its callbacks; the user data is a pointer that it only
- * compares.
+ * value of a registered attribute with its callbacks.
  *
  * @param typesetter
  *      Mutable typesetter.
@@ -641,7 +640,7 @@ TR_PUBLIC TRRange TRTypesetterGetBoundaryRange(TRTypesetterRef typesetter, TRUIn
  * attributes at every code unit and equal default attributes. The code units are compared as they
  * are stored, without any Unicode normalization.
  *
- * Typefaces, replacements and user data are compared by pointer, so a font that is loaded twice
+ * Typefaces and replacements are compared by pointer, so a font that is loaded twice
  * gives typefaces that are not equal. Font features are compared by their settings, the values of
  * registered attributes by their `equal` callback (see `TRAttributeRegisterCustom()`), and the
  * other values with `==`, so a NaN value that is set on a text is not equal to another one, not

@@ -173,8 +173,6 @@ static void ApplyAttributeToPaint(GlyphRunPaint *paint, const TRAttribute *item)
     } else if (item->type == TRAttributeDecorationColor) {
         paint->flags |= TRGlyphRunFlagDecorationColor;
         paint->decorationColor = item->value.decorationColor;
-    } else if (item->type == TRAttributeUserData) {
-        paint->userData = item->value.userData;
     }
 }
 
@@ -664,7 +662,6 @@ TR_INTERNAL TRUInteger TextSourceGetPaint(TextSourceRef source, TRUInteger index
     paint->foregroundColor = 0;
     paint->backgroundColor = 0;
     paint->decorationColor = 0;
-    paint->userData = NULL;
     paint->attributes = NULL;
 
     if (sbAttributes) {

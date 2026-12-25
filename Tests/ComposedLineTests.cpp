@@ -224,7 +224,6 @@ void ComposedLineTests::testGlyphRun() {
 
     TRColor color;
     assert(!TRGlyphRunGetForegroundColor(run, &color));
-    assert(TRGlyphRunGetUserData(run) == nullptr);
 
     TRComposedLineRelease(line);
 }
@@ -645,20 +644,11 @@ void ComposedLineTests::testPenOffset() {
 
 void ComposedLineTests::testPaintAttributesSplitRuns() {
     Fixture f(u"abc");
-    int first = 1;
-    int second = 2;
 
     TRAttribute color = {};
     color.type = TRAttributeForegroundColor;
     color.value.foregroundColor = TRColorMake(0xFF, 0x11, 0x22, 0x33);
     TRTypesetterSetAttribute(f.text, 1, 1, &color);
-
-    TRAttribute userData = {};
-    userData.type = TRAttributeUserData;
-    userData.value.userData = &first;
-    TRTypesetterSetAttribute(f.text, 0, 2, &userData);
-    userData.value.userData = &second;
-    TRTypesetterSetAttribute(f.text, 2, 1, &userData);
 
     TRComposedLineRef line = f.line(0, 3);
 
@@ -677,10 +667,6 @@ void ComposedLineTests::testPaintAttributesSplitRuns() {
     assert(!TRGlyphRunGetForegroundColor(plain, &value));
     assert(TRGlyphRunGetForegroundColor(colored, &value) && value == TRColorMake(0xFF, 0x11, 0x22, 0x33));
     assert(!TRGlyphRunGetForegroundColor(last, &value));
-
-    assert(TRGlyphRunGetUserData(plain) == &first);
-    assert(TRGlyphRunGetUserData(colored) == &first);
-    assert(TRGlyphRunGetUserData(last) == &second);
 
     /* Each run starts where the one before it ends, and the line is as wide as all of them. */
     assert(TRGlyphRunGetOrigin(plain).x == 0.0f);

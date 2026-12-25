@@ -146,7 +146,6 @@ static TRGlyphRun *AllocateGlyphRun(TextRunRef textRun, TRUInteger paragraphStar
         glyphRun->foregroundColor = 0;
         glyphRun->backgroundColor = 0;
         glyphRun->decorationColor = 0;
-        glyphRun->userData = NULL;
         glyphRun->attributes = NULL;
     }
 
@@ -168,7 +167,6 @@ static void SetPaint(TRGlyphRun *glyphRun, const GlyphRunPaint *paint)
         glyphRun->foregroundColor = paint->foregroundColor;
         glyphRun->backgroundColor = paint->backgroundColor;
         glyphRun->decorationColor = paint->decorationColor;
-        glyphRun->userData = paint->userData;
 
         if (paint->attributes) {
             glyphRun->attributes = TRAttributeListRetain(paint->attributes);
@@ -182,7 +180,6 @@ static void CopyPaint(TRGlyphRun *glyphRun, TRGlyphRunRef source)
     glyphRun->foregroundColor = source->foregroundColor;
     glyphRun->backgroundColor = source->backgroundColor;
     glyphRun->decorationColor = source->decorationColor;
-    glyphRun->userData = source->userData;
 
     if (source->attributes) {
         glyphRun->attributes = TRAttributeListRetain(source->attributes);
@@ -894,11 +891,6 @@ TRBoolean TRGlyphRunGetDecorationColor(TRGlyphRunRef run, TRColor *decorationCol
     }
 
     return isSet;
-}
-
-const void *TRGlyphRunGetUserData(TRGlyphRunRef run)
-{
-    return run->userData;
 }
 
 TRAttributeListRef TRGlyphRunGetAttributes(TRGlyphRunRef run)

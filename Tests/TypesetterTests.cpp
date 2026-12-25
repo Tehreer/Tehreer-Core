@@ -375,20 +375,11 @@ void TypesetterTests::testRunsFollowShapingAttributes() {
 void TypesetterTests::testPaintAttributesDoNotSplitRuns() {
     TRTypefaceRef typeface = createTestTypeface("Roboto-Regular.abc.ttf");
     TRMutableTypesetterRef text = makeTestText(u"abcabc", typeface, EmSize);
-    int first = 1;
-    int second = 2;
 
     TRAttribute color = {};
     color.type = TRAttributeForegroundColor;
     color.value.foregroundColor = TRColorMake(0xFF, 0xFF, 0x00, 0x00);
     TRTypesetterSetAttribute(text, 1, 2, &color);
-
-    TRAttribute userData = {};
-    userData.type = TRAttributeUserData;
-    userData.value.userData = &first;
-    TRTypesetterSetAttribute(text, 0, 3, &userData);
-    userData.value.userData = &second;
-    TRTypesetterSetAttribute(text, 3, 3, &userData);
 
     TRAttribute background = {};
     background.type = TRAttributeBackgroundColor;
@@ -410,7 +401,7 @@ void TypesetterTests::testPaintAttributesDoNotSplitRuns() {
     decoration.value.decorationColor = TRColorMake(0xFF, 0x00, 0x00, 0xFF);
     TRTypesetterSetAttribute(text, 3, 3, &decoration);
 
-    /* The text is shaped as a whole, since colors, decorations and user data do not change glyphs. */
+    /* The text is shaped as a whole, since colors and decorations do not change glyphs. */
     TRTypesetterRef typesetter = create(text);
     assert(runCount(typesetter) == 1);
     assert(runAt(typesetter, 0)->codeUnitStart == 0 && runAt(typesetter, 0)->codeUnitEnd == 6);
@@ -1453,8 +1444,6 @@ void TypesetterTests::testUnequalAttributes() {
     TROpenTypeFeature tabular = { TRTagMake('t', 'n', 'u', 'm'), 1 };
     TRFontFeaturesRef features = TRFontFeaturesCreate(&smallCaps, 1);
     TRFontFeaturesRef otherFeatures = TRFontFeaturesCreate(&tabular, 1);
-    int firstData = 0;
-    int secondData = 0;
     vector<pair<TRAttribute, TRAttribute>> pairs;
 
     auto addPair = [&pairs](TRAttributeType type, auto member, auto value, auto otherValue) {
@@ -1482,8 +1471,6 @@ void TypesetterTests::testUnequalAttributes() {
     addPair(TRAttributeStrikethrough, &TRAttributeValue::strikethrough, TRBoolean(TRTrue),
         TRBoolean(TRFalse));
     addPair(TRAttributeDecorationColor, &TRAttributeValue::decorationColor, 1u, 2u);
-    addPair(TRAttributeUserData, &TRAttributeValue::userData,
-        static_cast<const void *>(&firstData), static_cast<const void *>(&secondData));
     addPair(TRAttributeLanguage, &TRAttributeValue::language, TRTagMake('U', 'R', 'D', ' '),
         TRTagMake('E', 'N', 'G', ' '));
     addPair(TRAttributeFontFeatures, &TRAttributeValue::fontFeatures, features, otherFeatures);

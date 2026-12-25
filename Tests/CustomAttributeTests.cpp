@@ -526,13 +526,12 @@ void CustomAttributeTests::testDefaults() {
 void CustomAttributeTests::testDefaultsOfLines() {
     TRTypefaceRef typeface = createTestTypeface("Roboto-Regular.abc.ttf");
     Tag link(1), own(2), paragraph(3), shaping(4);
-    int data = 0;
 
-    TRAttribute defaults[9] = {
+    TRAttribute defaults[8] = {
         customAttribute(&link, LinkType),
         customAttribute(&paragraph, ParagraphType),
         customAttribute(&shaping, ShapingType),
-        {}, {}, {}, {}, {}, {}
+        {}, {}, {}, {}, {}
     };
     defaults[3].type = TRAttributeTypeface;
     defaults[3].value.typeface = typeface;
@@ -540,14 +539,12 @@ void CustomAttributeTests::testDefaultsOfLines() {
     defaults[4].value.foregroundColor = 7;
     defaults[5].type = TRAttributeUnderline;
     defaults[5].value.underline = TRTrue;
-    defaults[6].type = TRAttributeUserData;
-    defaults[6].value.userData = &data;
-    defaults[7].type = TRAttributeBackgroundColor;
-    defaults[7].value.backgroundColor = 8;
-    defaults[8].type = TRAttributeStrikethrough;
-    defaults[8].value.strikethrough = TRTrue;
+    defaults[6].type = TRAttributeBackgroundColor;
+    defaults[6].value.backgroundColor = 8;
+    defaults[7].type = TRAttributeStrikethrough;
+    defaults[7].value.strikethrough = TRTrue;
 
-    TRMutableTypesetterRef text = TRTypesetterCreateMutable(TRStringEncodingUTF16, defaults, 9);
+    TRMutableTypesetterRef text = TRTypesetterCreateMutable(TRStringEncodingUTF16, defaults, 8);
     assert(text != nullptr);
     TRTypesetterSetCodeUnits(text, u"abc abc abc", 11);
 
@@ -589,7 +586,6 @@ void CustomAttributeTests::testDefaultsOfLines() {
         assert(TRGlyphRunGetBackgroundColor(run, &found) && found == 8);
         assert(TRGlyphRunHasUnderline(run) == (isUnderlined ? TRTrue : TRFalse));
         assert(TRGlyphRunHasStrikethrough(run));
-        assert(TRGlyphRunGetUserData(run) == &data);
     };
 
     assert(TRComposedLineGetGlyphRunCount(line) == 2);

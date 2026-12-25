@@ -32,7 +32,7 @@
 
 #include "AttributeRegistry.h"
 
-#define CharacterAttributeCount     15
+#define CharacterAttributeCount     14
 #define ParagraphAttributeCount     11
 #define AttributeCount              (CharacterAttributeCount + ParagraphAttributeCount)
 
@@ -73,7 +73,6 @@ static const AttributeDescription AttributeDescriptions[AttributeCount] = {
     { "Language",               AttributeGroupShaping,  SBAttributeScopeCharacter },
     { "FontFeatures",           AttributeGroupShaping,  SBAttributeScopeCharacter },
     { "ForegroundColor",        AttributeGroupPaint,    SBAttributeScopeCharacter },
-    { "UserData",               AttributeGroupPaint,    SBAttributeScopeCharacter },
     { "BackgroundColor",        AttributeGroupPaint,    SBAttributeScopeCharacter },
     { "Underline",              AttributeGroupPaint,    SBAttributeScopeCharacter },
     { "Strikethrough",          AttributeGroupPaint,    SBAttributeScopeCharacter },
@@ -185,9 +184,6 @@ static SBBoolean EqualAttributeItem(const void *firstPtr, const void *secondPtr)
             break;
         case TRAttributeForegroundColor:
             isEqual = firstItem->value.foregroundColor == secondItem->value.foregroundColor;
-            break;
-        case TRAttributeUserData:
-            isEqual = firstItem->value.userData == secondItem->value.userData;
             break;
         case TRAttributeBackgroundColor:
             isEqual = firstItem->value.backgroundColor == secondItem->value.backgroundColor;

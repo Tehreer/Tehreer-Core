@@ -59,7 +59,6 @@ void AttributeListTests::run() {
     testReplacementRetainBalance();
     testForegroundColorAttribute();
     testDecorationAttributes();
-    testUserDataAttribute();
     testRegisterAfterTypesetter();
 }
 
@@ -843,44 +842,6 @@ void AttributeListTests::testRegisterAfterTypesetter() {
     TRAttribute attribute = {};
     attribute.type = TRAttributeFirstCustom;
     assert(!TRTypesetterSetAttribute(text, 0, 3, &attribute));
-
-    TRTypesetterRelease(text);
-}
-
-void AttributeListTests::testUserDataAttribute() {
-    TRMutableTypesetterRef text = createText();
-    int first = 1;
-    int second = 2;
-    TRUInteger length = 0;
-
-    TRAttribute attribute = {};
-    attribute.type = TRAttributeUserData;
-    attribute.value.userData = &first;
-
-    TRTypesetterSetAttribute(text, 0, 3, &attribute);
-    TRTypesetterSetAttribute(text, 3, 3, &attribute);
-
-    /* The same pointer on neighbors is one run. */
-    TRAttributeListRef list = TRTypesetterCopyAttributes(text, 0, &length);
-    assert(TRAttributeListGetCount(list) == 1);
-    assert(readItem(list, 0).value.userData == &first);
-    assert(length == 6);
-    TRAttributeListRelease(list);
-
-    /* Another pointer splits it, even if what it points to is equal. */
-    int copyOfFirst = 1;
-    attribute.value.userData = &copyOfFirst;
-    TRTypesetterSetAttribute(text, 3, 3, &attribute);
-    list = TRTypesetterCopyAttributes(text, 0, &length);
-    assert(length == 3);
-    TRAttributeListRelease(list);
-
-    attribute.value.userData = &second;
-    TRTypesetterSetAttribute(text, 3, 3, &attribute);
-    list = TRTypesetterCopyAttributes(text, 3, &length);
-    assert(readItem(list, 0).value.userData == &second);
-    assert(length == 3);
-    TRAttributeListRelease(list);
 
     TRTypesetterRelease(text);
 }

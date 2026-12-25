@@ -240,16 +240,6 @@ TR_PUBLIC TRBoolean TRGlyphRunHasStrikethrough(TRGlyphRunRef run);
 TR_PUBLIC TRBoolean TRGlyphRunGetDecorationColor(TRGlyphRunRef run, TRColor *decorationColor);
 
 /**
- * Returns the user data of the text for the run, or `NULL` if it has none.
- *
- * @param run
- *      The glyph run.
- * @return
- *      The user data, or `NULL` if the text has none.
- */
-TR_PUBLIC const void *TRGlyphRunGetUserData(TRGlyphRunRef run);
-
-/**
  * Returns the registered attributes of the run, each with the value that the text sets, or else the
  * default one of the typesetter. The list has those that hold one value over the whole run: the
  * ones of `TRAttributeGroupShaping` and of `TRAttributeGroupPaint`, and the ones of a paragraph in

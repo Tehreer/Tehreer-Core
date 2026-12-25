@@ -46,7 +46,6 @@ private:
     void testReplacementRetainBalance();
     void testForegroundColorAttribute();
     void testDecorationAttributes();
-    void testUserDataAttribute();
     void testRegisterAfterTypesetter();
 };
 

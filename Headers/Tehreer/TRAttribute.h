@@ -43,11 +43,10 @@ enum {
 
     /* Character attributes that the text is painted with */
     TRAttributeForegroundColor = 10,        /**< The color that the text is painted with. */
-    TRAttributeUserData = 11,               /**< Opaque data of the owner; see below. */
-    TRAttributeBackgroundColor = 12,        /**< The color that is filled behind the text. */
-    TRAttributeUnderline = 13,              /**< Whether a line is drawn below the text. */
-    TRAttributeStrikethrough = 14,          /**< Whether a line is drawn through the text. */
-    TRAttributeDecorationColor = 15,        /**< The color of the underline and strikethrough. */
+    TRAttributeBackgroundColor = 11,        /**< The color that is filled behind the text. */
+    TRAttributeUnderline = 12,              /**< Whether a line is drawn below the text. */
+    TRAttributeStrikethrough = 13,          /**< Whether a line is drawn through the text. */
+    TRAttributeDecorationColor = 14,        /**< The color of the underline and strikethrough. */
 
     /* Paragraph attributes */
     TRAttributeTextAlignment = 0x80,        /**< The alignment of the lines. */
@@ -124,13 +123,11 @@ typedef TRUInt32 TRTextAlignment;
 /**
  * The value of an attribute. The member to use depends on the type of the attribute.
  *
- * The foreground color, the background color, the underline, the strikethrough, the decoration
- * color and the user data do not change how text is laid out, but lines never have a glyph run
- * that spans a change of them, so a wrapper can paint each run with one set of attributes. The
- * decoration color is that of the underline and the strikethrough, and it is the foreground color
- * of the run if it is not set. The user data is a pointer that Core only compares: a wrapper uses
- * it to tag ranges of text with its own attributes, such as links, and has to keep what it points
- * to alive as long as the text is used.
+ * The foreground color, the background color, the underline, the strikethrough and the decoration
+ * color do not change how text is laid out, but lines never have a glyph run that spans a change
+ * of them, so a wrapper can paint each run with one set of attributes. The decoration color is that
+ * of the underline and the strikethrough, and it is the foreground color of the run if it is not
+ * set.
  *
  * A replacement stands for the whole contiguous range that has it, within a paragraph and one
  * bidirectional level: the range makes a single glyph run, whatever else changes inside of it,
@@ -167,7 +164,6 @@ typedef union _TRAttributeValue {
     TRTag language;                     /**< Value of `TRAttributeLanguage`. */
     TRFontFeaturesRef fontFeatures;     /**< Value of `TRAttributeFontFeatures`. */
     TRColor foregroundColor;            /**< Value of `TRAttributeForegroundColor`. */
-    const void *userData;               /**< Value of `TRAttributeUserData`. */
     TRColor backgroundColor;            /**< Value of `TRAttributeBackgroundColor`. */
     TRBoolean underline;                /**< Value of `TRAttributeUnderline`. */
     TRBoolean strikethrough;            /**< Value of `TRAttributeStrikethrough`. */

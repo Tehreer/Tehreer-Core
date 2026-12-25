@@ -67,7 +67,6 @@ typedef struct _TRGlyphRun {
     TRColor foregroundColor;
     TRColor backgroundColor;
     TRColor decorationColor;
-    const void *userData;
     TRAttributeListRef attributes;  /* Retained registered ones; NULL if it has none. */
 } TRGlyphRun;
 
@@ -77,7 +76,6 @@ typedef struct _GlyphRunPaint {
     TRColor foregroundColor;
     TRColor backgroundColor;
     TRColor decorationColor;
-    const void *userData;
     TRAttributeListRef attributes;  /* Owned registered ones; NULL if it has none. */
 } GlyphRunPaint;
 
