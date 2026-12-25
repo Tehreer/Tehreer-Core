@@ -57,6 +57,7 @@ private:
     void testUnequalAttributes();
     void testAttributeRanges();
     void testEqualityOfDefaults();
+    void testDefaultsInSheenBidiText();
     void testEqualityAcrossEdits();
 };
 

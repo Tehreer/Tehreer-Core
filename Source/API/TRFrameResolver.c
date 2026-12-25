@@ -190,77 +190,75 @@ static void FinalizeContext(FrameContext *context)
 
 /* ---------- Paragraph Handling ---------- */
 
+static void ApplyParagraphAttribute(ParagraphStyle *style, const TRAttribute *attribute)
+{
+    switch (attribute->type) {
+    case TRAttributeTextAlignment:
+        style->hasAlignment = TRTrue;
+        style->alignment = attribute->value.textAlignment;
+        break;
+
+    case TRAttributeFirstLineHeadIndent:
+        style->firstLineHeadIndent = attribute->value.firstLineHeadIndent;
+        break;
+
+    case TRAttributeHeadIndent:
+        style->headIndent = attribute->value.headIndent;
+        break;
+
+    case TRAttributeTailIndent:
+        style->tailIndent = attribute->value.tailIndent;
+        break;
+
+    case TRAttributeFirstIndentLineCount:
+        style->firstIndentLineCount = attribute->value.firstIndentLineCount;
+        break;
+
+    case TRAttributeParagraphSpacingBefore:
+        style->spacingBefore = attribute->value.paragraphSpacingBefore;
+        break;
+
+    case TRAttributeParagraphSpacing:
+        style->spacing = attribute->value.paragraphSpacing;
+        break;
+
+    case TRAttributeLineHeightMultiple:
+        style->lineHeightMultiple = attribute->value.lineHeightMultiple;
+        break;
+
+    case TRAttributeMinimumLineHeight:
+        style->minimumLineHeight = attribute->value.minimumLineHeight;
+        break;
+
+    case TRAttributeMaximumLineHeight:
+        style->maximumLineHeight = attribute->value.maximumLineHeight;
+        break;
+
+    case TRAttributeLineSpacing:
+        style->lineSpacing = attribute->value.lineSpacing;
+        break;
+
+    default:
+        break;
+    }
+}
+
 static void LoadParagraphStyle(FrameContext *context, TRTypesetterRef typesetter,
     TRUInteger index)
 {
     ParagraphStyle *style = &context->style;
-    TRAttributeListRef list;
-    TRUInteger length;
+    TRAttributeListRef list = TextSourceCopyParagraphAttributes(&typesetter->source, index);
 
     memset(style, 0, sizeof(ParagraphStyle));
     style->firstIndentLineCount = 1;
 
     /* The paragraph attributes are the same for the whole paragraph. */
-    list = TRTypesetterCopyAttributes(typesetter, index, &length);
-
     if (list) {
-        TRUInteger count;
+        TRUInteger count = TRAttributeListGetCount(list);
         TRUInteger itemIndex;
 
-        count = TRAttributeListGetCount(list);
-
         for (itemIndex = 0; itemIndex < count; itemIndex++) {
-            const TRAttribute *attribute = TRAttributeListGetItem(list, itemIndex);
-
-            switch (attribute->type) {
-            case TRAttributeTextAlignment:
-                style->hasAlignment = TRTrue;
-                style->alignment = attribute->value.textAlignment;
-                break;
-
-            case TRAttributeFirstLineHeadIndent:
-                style->firstLineHeadIndent = attribute->value.firstLineHeadIndent;
-                break;
-
-            case TRAttributeHeadIndent:
-                style->headIndent = attribute->value.headIndent;
-                break;
-
-            case TRAttributeTailIndent:
-                style->tailIndent = attribute->value.tailIndent;
-                break;
-
-            case TRAttributeFirstIndentLineCount:
-                style->firstIndentLineCount = attribute->value.firstIndentLineCount;
-                break;
-
-            case TRAttributeParagraphSpacingBefore:
-                style->spacingBefore = attribute->value.paragraphSpacingBefore;
-                break;
-
-            case TRAttributeParagraphSpacing:
-                style->spacing = attribute->value.paragraphSpacing;
-                break;
-
-            case TRAttributeLineHeightMultiple:
-                style->lineHeightMultiple = attribute->value.lineHeightMultiple;
-                break;
-
-            case TRAttributeMinimumLineHeight:
-                style->minimumLineHeight = attribute->value.minimumLineHeight;
-                break;
-
-            case TRAttributeMaximumLineHeight:
-                style->maximumLineHeight = attribute->value.maximumLineHeight;
-                break;
-
-            case TRAttributeLineSpacing:
-                style->lineSpacing = attribute->value.lineSpacing;
-                break;
-
-            default:
-                break;
-            }
+            ApplyParagraphAttribute(style, TRAttributeListGetItem(list, itemIndex));
         }
 
         TRAttributeListRelease(list);

@@ -43,13 +43,24 @@ typedef struct _VisualRunCollector {
     TRBoolean isAdded;
 } VisualRunCollector;
 
+/* Selects the attributes of painting, so that a change of the others does not split a span. */
+static const SBAttributeFilter PaintFilter = {
+    SBAttributeIDNone, AttributeGroupPaint, SBAttributeScopeAny
+};
+
+static const SBAttributeFilter ParagraphFilter = {
+    SBAttributeIDNone, SBAttributeGroupNone, SBAttributeScopeParagraph
+};
+
 /*
- * Creates the config of a text, whose paragraphs are shaped by the provider as the defaults say.
- * The config is the caller's to release.
+ * Creates the config of a text, whose paragraphs are shaped by the provider. The config is the
+ * caller's to release.
  */
-static SBTextConfigRef CreateConfig(ShapeDefaultsRef defaults)
+static SBTextConfigRef CreateConfig(const TRAttribute *defaultAttributes,
+    TRUInteger defaultAttributeCount)
 {
-    SBTextConfigRef config = AttributeRegistryCreateConfig();
+    SBTextConfigRef config = AttributeRegistryCreateConfig(defaultAttributes,
+        defaultAttributeCount);
 
     if (config) {
         SBParagraphUserInfoProtocol protocol;
@@ -58,7 +69,7 @@ static SBTextConfigRef CreateConfig(ShapeDefaultsRef defaults)
         protocol.retain = ShapedParagraphRetainUserInfo;
         protocol.release = ShapedParagraphReleaseUserInfo;
 
-        SBTextConfigSetParagraphUserInfoProtocol(config, &protocol, defaults);
+        SBTextConfigSetParagraphUserInfoProtocol(config, &protocol, NULL);
     }
 
     return config;
@@ -116,14 +127,10 @@ static void ApplyAttributeToPaint(GlyphRunPaint *paint, const TRAttribute *item)
     } else if (item->type == TRAttributeBackgroundColor) {
         paint->flags |= TRGlyphRunFlagBackgroundColor;
         paint->backgroundColor = item->value.backgroundColor;
-    } else if (item->type == TRAttributeUnderline) {
-        if (item->value.underline) {
-            paint->flags |= TRGlyphRunFlagUnderline;
-        }
-    } else if (item->type == TRAttributeStrikethrough) {
-        if (item->value.strikethrough) {
-            paint->flags |= TRGlyphRunFlagStrikethrough;
-        }
+    } else if (item->type == TRAttributeUnderline && item->value.underline) {
+        paint->flags |= TRGlyphRunFlagUnderline;
+    } else if (item->type == TRAttributeStrikethrough && item->value.strikethrough) {
+        paint->flags |= TRGlyphRunFlagStrikethrough;
     } else if (item->type == TRAttributeDecorationColor) {
         paint->flags |= TRGlyphRunFlagDecorationColor;
         paint->decorationColor = item->value.decorationColor;
@@ -137,28 +144,18 @@ TR_INTERNAL TRBoolean TextSourceInitialize(TextSource *source, const void *strin
     TRUInteger defaultAttributeCount, TRBoolean isMutable)
 {
     TRBoolean isInitialized = TRFalse;
-    ShapeDefaultsRef defaults = ShapeDefaultsCreate(defaultAttributes, defaultAttributeCount);
+    SBTextConfigRef config = CreateConfig(defaultAttributes, defaultAttributeCount);
 
-    if (defaults) {
-        SBTextConfigRef config = CreateConfig(defaults);
-
-        if (config) {
-            if (isMutable) {
-                source->_sbText = SBTextCreateMutable(encoding, config);
-            } else {
-                source->_sbText = (SBMutableTextRef)SBTextCreate(string, length, encoding, config);
-            }
-
-            isInitialized = (source->_sbText != NULL);
-
-            SBTextConfigRelease(config);
-        }
-
-        if (isInitialized) {
-            source->_defaults = defaults;
+    if (config) {
+        if (isMutable) {
+            source->_sbText = SBTextCreateMutable(encoding, config);
         } else {
-            ShapeDefaultsRelease(defaults);
+            source->_sbText = (SBMutableTextRef)SBTextCreate(string, length, encoding, config);
         }
+
+        isInitialized = (source->_sbText != NULL);
+
+        SBTextConfigRelease(config);
     }
 
     return isInitialized;
@@ -173,24 +170,17 @@ TR_INTERNAL TRBoolean TextSourceInitializeCopy(TextSource *source, TextSourceRef
         source->_sbText = (SBMutableTextRef)SBTextCreateCopy(original->_sbText);
     }
 
-    if (source->_sbText) {
-        source->_defaults = ShapeDefaultsRetain(original->_defaults);
-    }
-
     return (source->_sbText != NULL);
 }
 
 TR_INTERNAL void TextSourceFinalize(TextSource *source)
 {
     SBTextRelease(source->_sbText);
-    ShapeDefaultsRelease(source->_defaults);
 }
 
 TR_INTERNAL TRBoolean TextSourceIsEqual(TextSourceRef first, TextSourceRef second)
 {
-    /* The defaults are the context of the provider, which SheenBidi does not compare. */
-    return (ShapeDefaultsIsEqual(first->_defaults, second->_defaults)
-            && SBTextIsEqual(first->_sbText, second->_sbText));
+    return (SBTextIsEqual(first->_sbText, second->_sbText) != SBFalse);
 }
 
 TR_INTERNAL SBTextRef TextSourceGetSheenBidiText(TextSourceRef source)
@@ -224,18 +214,50 @@ TR_INTERNAL const void *TextSourceGetCodeUnitsPtr(TextSourceRef source)
 TR_INTERNAL TRAttributeListRef TextSourceCopyAttributes(TextSourceRef source, TRUInteger index,
     TRUInteger *length)
 {
-    TRUInteger textLength = SBTextGetCodeUnitCount(source->_sbText);
     SBAttributeListRef sbList;
 
     /* The code unit MUST be within the text. */
-    TRAssert(index < textLength);
+    TRAssert(index < SBTextGetCodeUnitCount(source->_sbText));
 
     sbList = SBAttributeListCreate();
     *length = 0;
 
     if (sbList) {
-        *length = SBTextGetRunInfo(source->_sbText, index, textLength - index,
-            SBTextRunBoundaryAttribute, NULL, NULL, NULL, sbList);
+        SBUInteger rangeOffset;
+        SBUInteger rangeLength;
+
+        /* SheenBidi joins the equal ranges, so the run goes on to the end of this one. */
+        SBTextGetExplicitAttributes(source->_sbText, index, NULL, sbList, &rangeOffset,
+            &rangeLength);
+        *length = (rangeOffset + rangeLength) - index;
+    }
+
+    return TRAttributeListMake(sbList);
+}
+
+TR_INTERNAL TRAttributeListRef TextSourceCopyParagraphAttributes(TextSourceRef source,
+    TRUInteger index)
+{
+    SBAttributeListRef sbList;
+
+    /* The code unit MUST be within the text. */
+    TRAssert(index < SBTextGetCodeUnitCount(source->_sbText));
+
+    sbList = SBAttributeListCreate();
+
+    if (sbList) {
+        SBTextGetEffectiveAttributes(source->_sbText, index, &ParagraphFilter, sbList, NULL, NULL);
+    }
+
+    return TRAttributeListMake(sbList);
+}
+
+TR_INTERNAL TRAttributeListRef TextSourceCopyDefaultPaintAttributes(TextSourceRef source)
+{
+    SBAttributeListRef sbList = SBAttributeListCreate();
+
+    if (sbList) {
+        SBTextGetDefaultAttributes(source->_sbText, &PaintFilter, sbList);
     }
 
     return TRAttributeListMake(sbList);
@@ -611,15 +633,9 @@ TR_INTERNAL TRUInteger TextSourceGetPaint(TextSourceRef source, TRUInteger index
         TRAttributeListRef attributes = TRAttributeListMake(sbAttributes);
         TRUInteger count;
         TRUInteger itemIndex;
-        SBAttributeFilter filter;
-
-        /* Only the attributes of painting, so that a change of the others does not split a span. */
-        filter.attributeID = SBAttributeIDNone;
-        filter.group = AttributeGroupPaint;
-        filter.scope = SBAttributeScopeCharacter;
 
         length = SBTextGetRunInfo(source->_sbText, index, textLength - index,
-            SBTextRunBoundaryAttribute, &filter, NULL, NULL, sbAttributes);
+            SBTextRunBoundaryAttribute, &PaintFilter, NULL, NULL, sbAttributes);
         count = TRAttributeListGetCount(attributes);
 
         for (itemIndex = 0; itemIndex < count; itemIndex++) {

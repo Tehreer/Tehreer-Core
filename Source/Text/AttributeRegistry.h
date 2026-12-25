@@ -48,9 +48,13 @@ TR_INTERNAL SBAttributeID AttributeRegistryGetAttributeID(TRAttributeType type);
 
 /**
  * Creates a text config that uses the process-wide attribute registry, creating the registry on
- * first use. The caller sets the rest of the config and releases it, since a text copies what it
- * needs. Returns `NULL` on failure.
+ * first use. The defaults of the config are the initial values of the built-in attributes, with
+ * the given attributes over them: the last one of a type wins, a `NULL` typeface, replacement or
+ * set of font features removes the default, a negative type size is zero, and an unknown type is
+ * skipped. The attributes can be `NULL`. The caller sets the rest of the config and releases it,
+ * since a text keeps what it needs. Returns `NULL` on failure.
  */
-TR_INTERNAL SBTextConfigRef AttributeRegistryCreateConfig(void);
+TR_INTERNAL SBTextConfigRef AttributeRegistryCreateConfig(const TRAttribute *defaultAttributes,
+    TRUInteger defaultAttributeCount);
 
 #endif

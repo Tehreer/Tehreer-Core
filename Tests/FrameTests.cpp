@@ -364,6 +364,29 @@ void FrameTests::testAlignments() {
     frame = f.frame();
     assert(isNear(TRComposedLineGetOrigin(TRComposedFrameGetLine(frame, 0)).x, 5000.0f - width));
     TRComposedFrameRelease(frame);
+
+    /* A default alignment wins over the one of the resolver too, and the text wins over it. */
+    TRAttribute defaults[2] = {};
+    defaults[0].type = TRAttributeTextAlignment;
+    defaults[0].value.textAlignment = TRTextAlignmentRight;
+    defaults[1].type = TRAttributeTypeface;
+    defaults[1].value.typeface = f.typeface;
+
+    TRMutableTypesetterRef text = TRTypesetterCreateMutable(TRStringEncodingUTF16, defaults, 2);
+    TRTypesetterSetCodeUnits(text, u"abc", 3);
+    TRFrameResolverSetTypesetter(f.resolver, text);
+    frame = f.frame(0, 3);
+    TRFloat defaultWidth = TRComposedLineGetWidth(TRComposedFrameGetLine(frame, 0));
+    assert(isNear(TRComposedLineGetOrigin(TRComposedFrameGetLine(frame, 0)).x,
+        5000.0f - defaultWidth));
+    TRComposedFrameRelease(frame);
+
+    setAlignment(text, TRTextAlignmentLeft);
+    frame = f.frame(0, 3);
+    assert(isNear(TRComposedLineGetOrigin(TRComposedFrameGetLine(frame, 0)).x, 0.0f));
+    TRComposedFrameRelease(frame);
+
+    TRTypesetterRelease(text);
 }
 
 static void useText(Fixture &f) {

@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+#include <stddef.h>
+#include <string.h>
+
 #include <SheenBidi/SheenBidi.h>
 #include <Tehreer/TRAttribute.h>
 #include <Tehreer/TRFontFeatures.h>
@@ -22,6 +25,7 @@
 
 #include <API/TRBase.h>
 #include <API/TRFontFeatures.h>
+#include <Core/Allocator.h>
 #include <Core/Once.h>
 
 #include "AttributeRegistry.h"
@@ -29,6 +33,13 @@
 #define CharacterAttributeCount     15
 #define ParagraphAttributeCount     11
 #define AttributeCount              (CharacterAttributeCount + ParagraphAttributeCount)
+
+/* The number of attributes that have a value before the owner gives any. */
+#define InitialCount    6
+
+/* Keeps the block of the defaults within the address space. */
+#define DefaultCountMax                                                             \
+    ((TRUInteger)(-1) / (sizeof(TRAttribute) + sizeof(SBDefaultAttribute)) - InitialCount)
 
 typedef struct _AttributeDescription {
     const char *name;
@@ -68,6 +79,8 @@ static const AttributeDescription AttributeDescriptions[AttributeCount] = {
 
 static AttributeRegistry GlobalAttributeRegistry;
 static SBAttributeID AttributeIDs[AttributeCount];
+
+/* ---------- Attribute Values ---------- */
 
 static SBBoolean EqualAttributeItem(const void *firstPtr, const void *secondPtr)
 {
@@ -200,6 +213,8 @@ static const SBAttributeValueProtocol AttributeItemProtocol = {
     ReleaseAttributeItem
 };
 
+/* ---------- Registry ---------- */
+
 static void InitializeAttributeRegistry(void)
 {
     SBAttributeInfo attributeInfos[AttributeCount];
@@ -251,12 +266,11 @@ static TRUInteger GetBuiltInIndex(TRAttributeType type)
     return index;
 }
 
-TR_INTERNAL SBAttributeID AttributeRegistryGetAttributeID(TRAttributeType type)
+/* Returns the ID of the attribute of a type, which the registry MUST have been made before. */
+static SBAttributeID FindAttributeID(TRAttributeType type)
 {
     SBAttributeID attributeID = SBAttributeIDNone;
     TRUInteger index = GetBuiltInIndex(type);
-
-    TryLazyInitializeAttributeRegistry();
 
     if (index < AttributeCount) {
         attributeID = AttributeIDs[index];
@@ -265,7 +279,139 @@ TR_INTERNAL SBAttributeID AttributeRegistryGetAttributeID(TRAttributeType type)
     return attributeID;
 }
 
-TR_INTERNAL SBTextConfigRef AttributeRegistryCreateConfig(void)
+/* ---------- Default Attributes ---------- */
+
+static void SetInitialAttributes(TRAttribute *items)
+{
+    memset(items, 0, sizeof(TRAttribute) * InitialCount);
+
+    items[0].type = TRAttributeTypeSize;
+    items[0].value.typeSize = 16.0f;
+    items[1].type = TRAttributeScaleX;
+    items[1].value.scaleX = 1.0f;
+    items[2].type = TRAttributeScaleY;
+    items[2].value.scaleY = 1.0f;
+    items[3].type = TRAttributeBaselineOffset;
+    items[3].value.baselineOffset = 0.0f;
+    items[4].type = TRAttributeObliqueness;
+    items[4].value.obliqueness = 0.0f;
+    items[5].type = TRAttributeLanguage;
+    items[5].value.language = 0;
+}
+
+/* An object that is `NULL` stands for no default at all. */
+static TRBoolean HasDefaultValue(const TRAttribute *attribute)
+{
+    TRBoolean hasValue = TRTrue;
+
+    if (attribute->type == TRAttributeTypeface) {
+        hasValue = (attribute->value.typeface != NULL);
+    } else if (attribute->type == TRAttributeReplacement) {
+        hasValue = (attribute->value.replacement != NULL);
+    } else if (attribute->type == TRAttributeFontFeatures) {
+        hasValue = (attribute->value.fontFeatures != NULL);
+    }
+
+    return hasValue;
+}
+
+/*
+ * Sets the default of the type of an attribute among the items, or removes it if the attribute has
+ * no value, and returns the new count.
+ */
+static TRUInteger PutDefault(TRAttribute *items, TRUInteger count, const TRAttribute *attribute)
+{
+    TRUInteger newCount = count;
+    TRUInteger index;
+
+    for (index = 0; index < count; index++) {
+        if (items[index].type == attribute->type) {
+            break;
+        }
+    }
+
+    if (HasDefaultValue(attribute)) {
+        items[index] = *attribute;
+
+        if (attribute->type == TRAttributeTypeSize && attribute->value.typeSize < 0.0f) {
+            items[index].value.typeSize = 0.0f;
+        }
+        if (index == count) {
+            newCount += 1;
+        }
+    } else if (index < count) {
+        newCount -= 1;
+        items[index] = items[newCount];
+    }
+
+    return newCount;
+}
+
+/*
+ * Fills the items with the initial values and the attributes of known types over them, one for each
+ * type, and returns their count. There MUST be room for all of them.
+ */
+static TRUInteger CollectDefaults(TRAttribute *items, const TRAttribute *attributes,
+    TRUInteger count)
+{
+    TRUInteger itemCount = InitialCount;
+    TRUInteger index;
+
+    SetInitialAttributes(items);
+
+    for (index = 0; index < count; index++) {
+        if (FindAttributeID(attributes[index].type) != SBAttributeIDNone) {
+            itemCount = PutDefault(items, itemCount, &attributes[index]);
+        }
+    }
+
+    return itemCount;
+}
+
+/* Sets the registry of a config, along with the defaults of its texts. */
+static TRBoolean SetRegistry(SBTextConfigRef config, const TRAttribute *attributes,
+    TRUInteger count)
+{
+    TRBoolean isSet = TRFalse;
+    TRUInteger givenCount = (attributes ? count : 0);
+
+    if (givenCount <= DefaultCountMax) {
+        TRUInteger capacity = InitialCount + givenCount;
+        TRUInteger size = (sizeof(TRAttribute) + sizeof(SBDefaultAttribute)) * capacity;
+        TRAttribute *items = AllocatorAllocateBlock(size);
+
+        if (items) {
+            SBDefaultAttribute *defaults = (SBDefaultAttribute *)(items + capacity);
+            TRUInteger itemCount = CollectDefaults(items, attributes, givenCount);
+            TRUInteger index;
+
+            for (index = 0; index < itemCount; index++) {
+                defaults[index].attributeID = FindAttributeID(items[index].type);
+                defaults[index].value = &items[index];
+            }
+
+            /* The values are borrowed here, as the config takes its own references. */
+            isSet = (SBTextConfigSetAttributeRegistry(config, GlobalAttributeRegistry._registry,
+                defaults, itemCount) != SBFalse);
+
+            AllocatorDeallocateBlock(items);
+        }
+    }
+
+    return isSet;
+}
+
+/* ---------- Internal Functions ---------- */
+
+TR_INTERNAL SBAttributeID AttributeRegistryGetAttributeID(TRAttributeType type)
+{
+    TryLazyInitializeAttributeRegistry();
+
+    return FindAttributeID(type);
+}
+
+TR_INTERNAL SBTextConfigRef AttributeRegistryCreateConfig(const TRAttribute *defaultAttributes,
+    TRUInteger defaultAttributeCount)
 {
     SBTextConfigRef config = NULL;
 
@@ -274,8 +420,9 @@ TR_INTERNAL SBTextConfigRef AttributeRegistryCreateConfig(void)
     if (GlobalAttributeRegistry._registry) {
         config = SBTextConfigCreate();
 
-        if (config) {
-            SBTextConfigSetAttributeRegistry(config, GlobalAttributeRegistry._registry);
+        if (config && !SetRegistry(config, defaultAttributes, defaultAttributeCount)) {
+            SBTextConfigRelease(config);
+            config = NULL;
         }
     }
 

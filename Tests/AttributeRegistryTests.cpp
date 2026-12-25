@@ -62,7 +62,7 @@ void AttributeRegistryTests::testAttributeIDs() {
 /* A config that uses the registry, which lives as long as the test program does. */
 static SBTextConfigRef TestConfig() {
     struct Holder {
-        SBTextConfigRef config = AttributeRegistryCreateConfig();
+        SBTextConfigRef config = AttributeRegistryCreateConfig(nullptr, 0);
         ~Holder() { SBTextConfigRelease(config); }
     };
     static Holder holder;
@@ -84,8 +84,12 @@ void AttributeRegistryTests::testUnknownAttributeType() {
 }
 
 void AttributeRegistryTests::testDefaultConfig() {
-    SBTextConfigRef config = AttributeRegistryCreateConfig();
-    SBTextConfigRef other = AttributeRegistryCreateConfig();
+    TRAttribute attribute = {};
+    attribute.type = TRAttributeHeadIndent;
+    attribute.value.headIndent = 20.0f;
+
+    SBTextConfigRef config = AttributeRegistryCreateConfig(nullptr, 0);
+    SBTextConfigRef other = AttributeRegistryCreateConfig(&attribute, 1);
 
     assert(config != nullptr);
     assert(other != nullptr);
@@ -207,15 +211,15 @@ void AttributeRegistryTests::testParagraphScopes() {
     SBTextSetAttribute(text, 4, 1, AttributeRegistryGetAttributeID(TRAttributeHeadIndent), &attribute);
 
     SBAttributeListRef list = SBAttributeListCreate();
-    SBTextGetAttributes(text, 0, nullptr, list, nullptr, nullptr);
+    SBTextGetExplicitAttributes(text, 0, nullptr, list, nullptr, nullptr);
     assert(SBAttributeListGetCount(list) == 0);
     assert(attributeRunLength(text, 0) == 3);
 
-    SBTextGetAttributes(text, 3, nullptr, list, nullptr, nullptr);
+    SBTextGetExplicitAttributes(text, 3, nullptr, list, nullptr, nullptr);
     assert(SBAttributeListGetCount(list) == 1);
     assert(attributeRunLength(text, 3) == 3);
 
-    SBTextGetAttributes(text, 6, nullptr, list, nullptr, nullptr);
+    SBTextGetExplicitAttributes(text, 6, nullptr, list, nullptr, nullptr);
     assert(SBAttributeListGetCount(list) == 0);
     assert(attributeRunLength(text, 6) == 2);
     SBAttributeListRelease(list);

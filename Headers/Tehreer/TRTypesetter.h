@@ -121,10 +121,12 @@ typedef struct _TRTypesetter *TRMutableTypesetterRef;
  * @param encoding
  *      String encoding (UTF-8, UTF-16, or UTF-32).
  * @param defaultAttributes
- *      Attributes to use where the text has none, or `NULL`. Only the ones that decide how the
- *      text is shaped are looked at: the typeface, type size, scales, baseline offset,
- *      obliqueness, replacement, language and font features. A negative type size is taken as
- *      zero. They are copied, and the typesetter retains what they hold.
+ *      Attributes to use where the text has none, or `NULL`. Any attribute can be given, and the
+ *      last one of a type wins. A `NULL` typeface, replacement or set of font features stands for
+ *      none, and a negative type size is taken as zero. They are copied, and the typesetter retains
+ *      what they hold. `TRTypesetterCopyAttributes()` does not report them, but the queries of the
+ *      SheenBidi text do (see `Tehreer/TRSheenBidi.h`). A truncation token is painted with them
+ *      too, though it is only shaped with the typeface and size of the text that it stands for.
  * @param defaultAttributeCount
  *      Number of default attributes.
  * @return
@@ -239,7 +241,8 @@ TR_PUBLIC const void *TRTypesetterGetCodeUnitsPtr(TRTypesetterRef typesetter);
  * attribute for each type that is set at the index.
  *
  * For more complex queries (filtering by a specific attribute, or by group/scope), use
- * `TRTypesetterGetSheenBidiText()` of `Tehreer/TRSheenBidi.h` to access the underlying `SBTextRef`.
+ * `TRTypesetterGetSheenBidiText()` of `Tehreer/TRSheenBidi.h` to access the underlying `SBTextRef`,
+ * and note that its queries report the default values too.
  *
  * @param typesetter
  *      The typesetter.
@@ -637,10 +640,9 @@ TR_PUBLIC TRRange TRTypesetterGetBoundaryRange(TRTypesetterRef typesetter, TRUIn
  * gives typefaces that are not equal. Font features are compared by their settings, and the other
  * values with `==`, so a NaN value is not equal to another one. An attribute that is set on a text
  * is not equal to no attribute, even if it has the value that is used without it. The default
- * attributes are compared by the values that the text is shaped with, so only the ones that are
- * looked at count (see `TRTypesetterCreate()`), and giving a default the value that is used
- * without it changes nothing. Font features are the exception: a default with no settings is not
- * equal to no default.
+ * attributes are compared too. Giving a default the value that is used without one changes nothing,
+ * which is so for a type size of 16, a scale of 1, and a baseline offset, obliqueness or language
+ * of 0. Any other default is not equal to no default.
  *
  * Whether a typesetter is mutable or in an editing batch does not matter. Comparing takes time in
  * proportion to the length of the text and the number of its attribute runs. It can be called from

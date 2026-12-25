@@ -17,6 +17,7 @@
 #include <stddef.h>
 
 #include <Tehreer/TRAttribute.h>
+#include <Tehreer/TRAttributeList.h>
 #include <Tehreer/TRTypeface.h>
 #include <Tehreer/TRTypesetter.h>
 
@@ -24,6 +25,7 @@
 #include <API/TRBase.h>
 #include <API/TRComposedLine.h>
 #include <API/TRTypesetter.h>
+#include <Core/Allocator.h>
 #include <Layout/LineResolver.h>
 #include <Layout/TextRun.h>
 #include <Layout/TextSource.h>
@@ -97,6 +99,47 @@ static TRUInteger EncodeEllipsis(TRStringEncoding encoding, TokenBuffer *buffer)
     return length;
 }
 
+/*
+ * Creates the typesetter of a token, which is shaped with a typeface and size, and painted as the
+ * defaults of the text say.
+ */
+static TRTypesetterRef CreateTokenTypesetter(TextSourceRef source, TRTypefaceRef typeface,
+    TRFloat typeSize, const void *tokenString, TRUInteger tokenLength,
+    TRStringEncoding tokenEncoding)
+{
+    TRTypesetterRef typesetter = NULL;
+    TRAttributeListRef defaults = TextSourceCopyDefaultPaintAttributes(source);
+
+    if (defaults) {
+        TRUInteger defaultCount = TRAttributeListGetCount(defaults);
+        TRUInteger attributeCount = defaultCount + 2;
+        TRAttribute *attributes = AllocatorAllocateBlock(sizeof(TRAttribute) * attributeCount);
+
+        if (attributes) {
+            TRUInteger index;
+
+            for (index = 0; index < defaultCount; index++) {
+                attributes[index] = *TRAttributeListGetItem(defaults, index);
+            }
+
+            attributes[defaultCount].type = TRAttributeTypeface;
+            attributes[defaultCount].value.typeface = typeface;
+            attributes[defaultCount + 1].type = TRAttributeTypeSize;
+            attributes[defaultCount + 1].value.typeSize = typeSize;
+
+            typesetter = TRTypesetterCreate(tokenString, tokenLength, tokenEncoding, attributes,
+                attributeCount);
+
+            AllocatorDeallocateBlock(attributes);
+        }
+
+        /* The list holds the values until the typesetter has its own references. */
+        TRAttributeListRelease(defaults);
+    }
+
+    return typesetter;
+}
+
 TR_INTERNAL TRComposedLine *TokenResolverCreateTokenLine(TextSourceRef source,
     TRUInteger start, TRUInteger end, TRTruncationPlace truncationPlace, const void *tokenString,
     TRUInteger tokenLength, TRStringEncoding tokenEncoding)
@@ -124,8 +167,8 @@ TR_INTERNAL TRComposedLine *TokenResolverCreateTokenLine(TextSourceRef source,
 
     if (TextSourceFindRun(source, truncationIndex, &suitableRun)) {
         TRTypefaceRef typeface = suitableRun.textRun->typeface;
+        TRFloat typeSize = suitableRun.textRun->typeSize;
         TRTypesetterRef tokenTypesetter;
-        TRAttribute attributes[2];
         TokenBuffer defaultToken;
 
         if (!tokenString || tokenLength == 0) {
@@ -140,13 +183,8 @@ TR_INTERNAL TRComposedLine *TokenResolverCreateTokenLine(TextSourceRef source,
             }
         }
 
-        attributes[0].type = TRAttributeTypeface;
-        attributes[0].value.typeface = typeface;
-        attributes[1].type = TRAttributeTypeSize;
-        attributes[1].value.typeSize = suitableRun.textRun->typeSize;
-
-        tokenTypesetter = TRTypesetterCreate(tokenString, tokenLength, tokenEncoding, attributes,
-            2);
+        tokenTypesetter = CreateTokenTypesetter(source, typeface, typeSize, tokenString,
+            tokenLength, tokenEncoding);
 
         if (tokenTypesetter) {
             tokenLine = LineResolverCreateSimpleLine(&tokenTypesetter->source, 0, tokenLength,

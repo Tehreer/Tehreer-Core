@@ -42,18 +42,18 @@
 
 #include "ShapeResolver.h"
 
-typedef struct _PendingRun {
-    TRBoolean isValid;
+/* A run of the text that is shaped as a whole. */
+typedef struct _UniformRun {
     TRUInteger start;
     TRUInteger end;
     TRUInt8 level;
     SBScript script;
     ShapingStyle style;
-} PendingRun;
+} UniformRun;
 
 /*
- * The indexes of the pending runs are relative to the start of the paragraph that has them, and so
- * are its code units, which point into the text.
+ * The indexes of the runs are relative to the start of the paragraph that has them, and so are its
+ * code units, which point into the text.
  */
 typedef struct _ResolverContext {
     ShapedParagraph *paragraph;
@@ -62,7 +62,6 @@ typedef struct _ResolverContext {
     TRStringEncoding encoding;
     TRShapingEngineRef engine;
     TRUInteger unitSize;
-    ShapingStyle defaultStyle;
 } ResolverContext;
 
 /* Returns the OpenType tag of a script, which is the newest one if the script has more. */
@@ -77,84 +76,37 @@ static TRTag GetScriptTag(SBScript script)
     return (count > 0 ? tags[0] : TRTagMake('D', 'F', 'L', 'T'));
 }
 
-static void InitializeStyle(ShapingStyle *style)
+static void ApplyAttribute(ShapingStyle *style, const TRAttribute *item)
 {
-    style->typeface = NULL;
-    style->typeSize = 16.0f;
-    style->baselineOffset = 0.0f;
-    style->obliqueness = 0.0f;
-    style->scaleX = 1.0f;
-    style->scaleY = 1.0f;
-    style->replacement = NULL;
-    style->languageTag = 0;
-    style->fontFeatures = NULL;
-}
-
-static void ApplyAttributes(ShapingStyle *style, const TRAttribute *items, TRUInteger count)
-{
-    TRUInteger index;
-
-    for (index = 0; index < count; index++) {
-        const TRAttribute *item = &items[index];
-
-        switch (item->type) {
-        case TRAttributeTypeface:
-            style->typeface = item->value.typeface;
-            break;
-        case TRAttributeTypeSize:
-            style->typeSize = item->value.typeSize;
-            break;
-        case TRAttributeScaleX:
-            style->scaleX = item->value.scaleX;
-            break;
-        case TRAttributeScaleY:
-            style->scaleY = item->value.scaleY;
-            break;
-        case TRAttributeBaselineOffset:
-            style->baselineOffset = item->value.baselineOffset;
-            break;
-        case TRAttributeObliqueness:
-            style->obliqueness = item->value.obliqueness;
-            break;
-        case TRAttributeReplacement:
-            style->replacement = item->value.replacement;
-            break;
-        case TRAttributeLanguage:
-            style->languageTag = item->value.language;
-            break;
-        case TRAttributeFontFeatures:
-            style->fontFeatures = item->value.fontFeatures;
-            break;
-        }
+    switch (item->type) {
+    case TRAttributeTypeface:
+        style->typeface = item->value.typeface;
+        break;
+    case TRAttributeTypeSize:
+        style->typeSize = item->value.typeSize;
+        break;
+    case TRAttributeScaleX:
+        style->scaleX = item->value.scaleX;
+        break;
+    case TRAttributeScaleY:
+        style->scaleY = item->value.scaleY;
+        break;
+    case TRAttributeBaselineOffset:
+        style->baselineOffset = item->value.baselineOffset;
+        break;
+    case TRAttributeObliqueness:
+        style->obliqueness = item->value.obliqueness;
+        break;
+    case TRAttributeReplacement:
+        style->replacement = item->value.replacement;
+        break;
+    case TRAttributeLanguage:
+        style->languageTag = item->value.language;
+        break;
+    case TRAttributeFontFeatures:
+        style->fontFeatures = item->value.fontFeatures;
+        break;
     }
-
-    if (style->typeSize < 0.0f) {
-        style->typeSize = 0.0f;
-    }
-}
-
-static TRBoolean EqualFontFeatures(TRFontFeaturesRef first, TRFontFeaturesRef second)
-{
-    TRBoolean isEqual = (first == second);
-
-    if (!isEqual && first && second) {
-        isEqual = TRFontFeaturesIsEqual(first, second);
-    }
-
-    return isEqual;
-}
-
-static TRBoolean EqualStyles(const ShapingStyle *first, const ShapingStyle *second)
-{
-    return first->typeface == second->typeface
-        && first->typeSize == second->typeSize
-        && first->baselineOffset == second->baselineOffset
-        && first->obliqueness == second->obliqueness
-        && first->scaleX == second->scaleX
-        && first->scaleY == second->scaleY
-        && first->replacement == second->replacement
-        && first->languageTag == second->languageTag
-        && EqualFontFeatures(first->fontFeatures, second->fontFeatures);
 }
 
 static TRBoolean AppendRun(ResolverContext *context, TextRunRef textRun)
@@ -176,14 +128,14 @@ static TRBoolean SetupFeatures(TRShapingEngineRef engine, const ShapingStyle *st
     return TRShapingEngineSetOpenTypeFeatures(engine, features, count);
 }
 
-static TextRunRef ShapeIntrinsicRun(ResolverContext *context, const PendingRun *pending)
+static TextRunRef ShapeIntrinsicRun(ResolverContext *context, const UniformRun *run)
 {
     TextRunRef textRun = NULL;
-    const ShapingStyle *style = &pending->style;
-    TRTag scriptTag = GetScriptTag(pending->script);
+    const ShapingStyle *style = &run->style;
+    TRTag scriptTag = GetScriptTag(run->script);
     TRTag languageTag = (style->languageTag ? style->languageTag : TRTagMake('d', 'f', 'l', 't'));
     TRWritingDirection direction = TRShapingEngineGetScriptDefaultDirection(scriptTag);
-    TRBoolean isRTL = (pending->level & 1) == 1;
+    TRBoolean isRTL = (run->level & 1) == 1;
     TRBoolean isBackward = (isRTL && direction == TRWritingDirectionLeftToRight)
                         || (!isRTL && direction == TRWritingDirectionRightToLeft);
     TRShapingResultRef shapingResult = NULL;
@@ -198,12 +150,12 @@ static TextRunRef ShapeIntrinsicRun(ResolverContext *context, const PendingRun *
 
     if (SetupFeatures(context->engine, style)) {
         shapingResult = TRShapingEngineCreateShapingResult(context->engine,
-            context->codeUnits + (pending->start * context->unitSize),
-            pending->end - pending->start, context->encoding);
+            context->codeUnits + (run->start * context->unitSize),
+            run->end - run->start, context->encoding);
     }
 
     if (shapingResult) {
-        textRun = TextRunCreateIntrinsic(pending->start, pending->end, pending->level,
+        textRun = TextRunCreateIntrinsic(run->start, run->end, run->level,
             style->typeface, style->typeSize, style->scaleX, style->scaleY,
             style->baselineOffset, shapingResult, direction);
 
@@ -213,20 +165,20 @@ static TextRunRef ShapeIntrinsicRun(ResolverContext *context, const PendingRun *
     return textRun;
 }
 
-static TRBoolean ShapeRun(ResolverContext *context, const PendingRun *pending)
+static TRBoolean ShapeRun(ResolverContext *context, const UniformRun *run)
 {
     TRBoolean isShaped = TRFalse;
-    const ShapingStyle *style = &pending->style;
+    const ShapingStyle *style = &run->style;
 
     if (style->typeface) {
         TextRunRef textRun = NULL;
 
         if (style->replacement) {
             /* The room is provisional here, as the frame that a line is in decides it. */
-            textRun = TextRunCreateReplacement(pending->start, pending->end, pending->level,
+            textRun = TextRunCreateReplacement(run->start, run->end, run->level,
                 style->replacement, style->typeface, style->typeSize, 0.0f);
         } else {
-            textRun = ShapeIntrinsicRun(context, pending);
+            textRun = ShapeIntrinsicRun(context, run);
         }
 
         if (textRun) {
@@ -241,72 +193,55 @@ static TRBoolean ShapeRun(ResolverContext *context, const PendingRun *pending)
     return isShaped;
 }
 
-/* Gets the style of a uniform run from the attributes of its characters. */
-static void ResolveStyle(const ResolverContext *context, TRAttributeListRef attributes,
-    ShapingStyle *style)
+/*
+ * Gets the style of a uniform run from the attributes of its characters, which have the values of
+ * the defaults where nothing is set.
+ */
+static void ResolveStyle(TRAttributeListRef attributes, ShapingStyle *style)
 {
     TRUInteger count = TRAttributeListGetCount(attributes);
     TRUInteger index;
 
-    *style = context->defaultStyle;
+    memset(style, 0, sizeof(ShapingStyle));
 
     for (index = 0; index < count; index++) {
-        ApplyAttributes(style, TRAttributeListGetItem(attributes, index), 1);
+        ApplyAttribute(style, TRAttributeListGetItem(attributes, index));
+    }
+
+    if (style->typeSize < 0.0f) {
+        style->typeSize = 0.0f;
     }
 }
 
 /*
  * Walks the uniform runs of the paragraph, which have a single bidirectional level, script and set
- * of the attributes that the filter selects, and shapes the neighbouring ones that share a style
- * together.
+ * of values of the attributes that the filter selects, and shapes each of them.
  */
 static TRBoolean ResolveParagraph(ResolverContext *context, SBTextRef sbText,
     const SBAttributeFilter *filter, SBAttributeListRef attributes, TRUInteger index,
     TRUInteger length)
 {
+    TRBoolean isResolved = TRTrue;
     TRUInteger paragraphEnd = index + length;
     TRUInteger runIndex = index;
-    TRBoolean isResolved = TRTrue;
-    PendingRun pending;
-
-    pending.isValid = TRFalse;
 
     while (isResolved && runIndex < paragraphEnd) {
-        TRUInteger runStart = runIndex - context->base;
         TRUInteger runLength;
-        TRUInteger runEnd;
         SBLevel level;
         SBScript script;
-        ShapingStyle style;
+        UniformRun run;
 
         runLength = SBTextGetRunInfo(sbText, runIndex, paragraphEnd - runIndex,
             SBTextRunBoundaryAll, filter, &level, &script, attributes);
-        runEnd = runStart + runLength;
+
+        run.start = runIndex - context->base;
+        run.end = run.start + runLength;
+        run.level = level;
+        run.script = script;
+        ResolveStyle(TRAttributeListMake(attributes), &run.style);
+
+        isResolved = ShapeRun(context, &run);
         runIndex += runLength;
-
-        ResolveStyle(context, TRAttributeListMake(attributes), &style);
-
-        /* Runs that only differ in what is not about shaping are shaped together. */
-        if (pending.isValid && pending.level == level && pending.script == script
-                && EqualStyles(&pending.style, &style)) {
-            pending.end = runEnd;
-            continue;
-        }
-
-        if (pending.isValid) {
-            isResolved = ShapeRun(context, &pending);
-        }
-
-        pending.isValid = TRTrue;
-        pending.start = runStart;
-        pending.end = runEnd;
-        pending.level = level;
-        pending.script = script;
-        pending.style = style;
-    }
-
-    if (isResolved && pending.isValid) {
-        isResolved = ShapeRun(context, &pending);
     }
 
     return isResolved;
@@ -328,7 +263,7 @@ static const TRUInt8 *GetParagraphCodeUnits(SBTextRef sbText, TRUInteger index)
  * some of its text has no typeface, or on failure.
  */
 static void ShapeParagraph(ShapedParagraph *paragraph, SBTextRef sbText, TRUInteger index,
-    TRUInteger length, const ShapingStyle *defaultStyle)
+    TRUInteger length)
 {
     SBAttributeListRef attributes = SBAttributeListCreate();
     TRShapingEngineRef engine = TRShapingEngineCreate();
@@ -343,7 +278,6 @@ static void ShapeParagraph(ShapedParagraph *paragraph, SBTextRef sbText, TRUInte
         context.encoding = SBTextGetEncoding(sbText);
         context.engine = engine;
         context.unitSize = TextBufferGetCodeUnitSize(context.encoding);
-        context.defaultStyle = *defaultStyle;
 
         /* Only the attributes of shaping decide the runs, not the paragraph ones nor the paint
          * ones. */
@@ -363,77 +297,19 @@ static void ShapeParagraph(ShapedParagraph *paragraph, SBTextRef sbText, TRUInte
     }
 }
 
-static void FinalizeShapeDefaults(ObjectRef object)
-{
-    ShapeDefaults *defaults = object;
-
-    if (defaults->style.typeface) {
-        TRTypefaceRelease(defaults->style.typeface);
-    }
-    if (defaults->style.replacement) {
-        TRReplacementRelease(defaults->style.replacement);
-    }
-    if (defaults->style.fontFeatures) {
-        TRFontFeaturesRelease(defaults->style.fontFeatures);
-    }
-}
-
 TR_INTERNAL const void *ShapeResolverProvideParagraph(SBTextRef sbText, SBUInteger index,
     SBUInteger length, void *context)
 {
-    ShapeDefaultsRef defaults = context;
     ShapedParagraph *paragraph = ShapedParagraphCreate(GetParagraphCodeUnits(sbText, index), length,
         SBTextGetEncoding(sbText));
 
+    /* The text has all that shaping needs. */
+    (void)context;
+
     if (paragraph) {
-        ShapeParagraph(paragraph, sbText, index, length, &defaults->style);
+        ShapeParagraph(paragraph, sbText, index, length);
         paragraph->isUnclaimed = TRTrue;
     }
 
     return paragraph;
-}
-
-TR_INTERNAL ShapeDefaultsRef ShapeDefaultsCreate(const TRAttribute *attributes, TRUInteger count)
-{
-    const TRUInteger size = sizeof(ShapeDefaults);
-    void *pointer = NULL;
-    ShapeDefaults *defaults;
-
-    defaults = ObjectCreate(&size, 1, &pointer, FinalizeShapeDefaults);
-
-    if (defaults) {
-        InitializeStyle(&defaults->style);
-
-        if (attributes) {
-            ApplyAttributes(&defaults->style, attributes, count);
-        }
-
-        /* The attributes belong to the caller, so the style keeps its own references. */
-        if (defaults->style.typeface) {
-            TRTypefaceRetain(defaults->style.typeface);
-        }
-        if (defaults->style.replacement) {
-            TRReplacementRetain(defaults->style.replacement);
-        }
-        if (defaults->style.fontFeatures) {
-            TRFontFeaturesRetain(defaults->style.fontFeatures);
-        }
-    }
-
-    return defaults;
-}
-
-TR_INTERNAL TRBoolean ShapeDefaultsIsEqual(ShapeDefaultsRef first, ShapeDefaultsRef second)
-{
-    return (first == second || EqualStyles(&first->style, &second->style));
-}
-
-TR_INTERNAL ShapeDefaultsRef ShapeDefaultsRetain(ShapeDefaultsRef defaults)
-{
-    return ObjectRetain((ObjectRef)defaults);
-}
-
-TR_INTERNAL void ShapeDefaultsRelease(ShapeDefaultsRef defaults)
-{
-    ObjectRelease((ObjectRef)defaults);
 }

@@ -34,15 +34,13 @@
 /*
  * The text that the lines are made of. It is the only code that talks to SheenBidi, which keeps
  * the text, has the paragraphs of it analyzed, and keeps a `ShapedParagraph` as the user info of
- * each of them. It also keeps the defaults of the shaping, which are the context of the provider
- * of the paragraphs, and which a copy of the source shares. A typesetter has one, and edits it
- * through the functions that take a `TextSource` to modify, while the resolvers of the breaks and
- * the lines read it through a `TextSourceRef`, so they know nothing about the typesetter or its
- * editing.
+ * each of them. SheenBidi keeps the default attributes too, which a copy of the source shares. A
+ * typesetter has one, and edits it through the functions that take a `TextSource` to modify, while
+ * the resolvers of the breaks and the lines read it through a `TextSourceRef`, so they know nothing
+ * about the typesetter or its editing.
  */
 typedef struct _TextSource {
     SBMutableTextRef _sbText;
-    ShapeDefaultsRef _defaults;
 } TextSource;
 
 typedef const TextSource *TextSourceRef;
@@ -79,9 +77,9 @@ typedef struct _VisualRun {
 } VisualRun;
 
 /*
- * Initializes a source with a text, whose paragraphs are shaped with the default attributes where
- * the text sets none. Only the attributes that decide the shaping are looked at. A mutable source
- * can be edited, and the text of an immutable one is the string. Returns TRFalse on failure.
+ * Initializes a source with a text and the attributes that stand in where the text sets none. A
+ * mutable source can be edited, and the text of an immutable one is the string. Returns TRFalse on
+ * failure.
  */
 TR_INTERNAL TRBoolean TextSourceInitialize(TextSource *source, const void *string,
     TRUInteger length, TRStringEncoding encoding, const TRAttribute *defaultAttributes,
@@ -98,7 +96,7 @@ TR_INTERNAL TRBoolean TextSourceInitializeCopy(TextSource *source, TextSourceRef
 TR_INTERNAL void TextSourceFinalize(TextSource *source);
 
 /*
- * Returns whether two sources have equal defaults of the shaping, and texts with the same code
+ * Returns whether two sources have equal default attributes, and texts with the same code
  * units and attributes in the same encoding. It does not matter whether either of them is mutable
  * or in an editing batch.
  */
@@ -130,12 +128,25 @@ TR_INTERNAL void TextSourceReadCodeUnits(TextSourceRef source, TRUInteger index,
 TR_INTERNAL const void *TextSourceGetCodeUnitsPtr(TextSourceRef source);
 
 /*
- * Copies the attributes of the code unit at the index, which MUST be within the text, and gets the
- * number of code units from it that have the same attributes. The list is the caller's to release,
- * and is empty if the code unit has no attributes. Returns NULL on failure.
+ * Copies the attributes that are set on the code unit at the index, which MUST be within the text,
+ * and gets the number of code units from it that have the same ones. The list is the caller's to
+ * release, and is empty if the code unit has no attributes. Returns NULL on failure.
  */
 TR_INTERNAL TRAttributeListRef TextSourceCopyAttributes(TextSourceRef source, TRUInteger index,
     TRUInteger *length);
+
+/*
+ * Copies the paragraph attributes that the code unit at the index, which MUST be within the text,
+ * has by being set or by default. The list is the caller's to release. Returns NULL on failure.
+ */
+TR_INTERNAL TRAttributeListRef TextSourceCopyParagraphAttributes(TextSourceRef source,
+    TRUInteger index);
+
+/*
+ * Copies the default attributes that are about painting. The list is the caller's to release.
+ * Returns NULL on failure.
+ */
+TR_INTERNAL TRAttributeListRef TextSourceCopyDefaultPaintAttributes(TextSourceRef source);
 
 /*
  * Signal the start and the end of a batch of edits, in which the paragraphs are analyzed and shaped

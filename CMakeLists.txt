@@ -124,7 +124,7 @@ set(SB_CONFIG_UNITY ON CACHE BOOL "Enable SheenBidi unity mode" FORCE)
 FetchContent_Declare(
   SheenBidi
   GIT_REPOSITORY https://github.com/Tehreer/SheenBidi.git
-  GIT_TAG 31410b522bf2e501c63b8166ffe078c101a5ccb3
+  GIT_TAG e374e845160f1f70aa237a3592fb45f3a80f16a3
 )
 FetchContent_MakeAvailable(SheenBidi)
 

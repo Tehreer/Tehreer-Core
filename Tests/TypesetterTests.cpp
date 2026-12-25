@@ -27,6 +27,7 @@
 #include <Tehreer/TRReplacement.h>
 #include <Tehreer/TRString.h>
 #include <Tehreer/TRShapingEngine.h>
+#include <Tehreer/TRSheenBidi.h>
 #include <Tehreer/TRTypesetter.h>
 
 extern "C" {
@@ -77,6 +78,7 @@ void TypesetterTests::run() {
     testUnequalAttributes();
     testAttributeRanges();
     testEqualityOfDefaults();
+    testDefaultsInSheenBidiText();
     testEqualityAcrossEdits();
 }
 
@@ -1508,6 +1510,9 @@ void TypesetterTests::testEqualityOfDefaults() {
     TRAttribute featuresDefault = makeAttribute(TRAttributeFontFeatures);
     featuresDefault.value.fontFeatures = features;
 
+    TRAttribute colorDefault = makeAttribute(TRAttributeForegroundColor);
+    colorDefault.value.foregroundColor = 7;
+
     /* Each of these changes something of the defaults. */
     const vector<TRAttribute> changes = {
         reloadedDefault,
@@ -1518,7 +1523,9 @@ void TypesetterTests::testEqualityOfDefaults() {
         floatAttribute(TRAttributeScaleY, &TRAttributeValue::scaleY, 2.0f),
         replacementDefault,
         languageDefault,
-        featuresDefault
+        featuresDefault,
+        floatAttribute(TRAttributeHeadIndent, &TRAttributeValue::headIndent, 2.0f),
+        colorDefault
     };
 
     TRTypesetterRef base = createWithDefaults({ typefaceDefault });
@@ -1550,10 +1557,10 @@ void TypesetterTests::testEqualityOfDefaults() {
     TRTypesetterRelease(first);
     TRFontFeaturesRelease(noSettings);
 
-    /* The defaults are compared by the values that the text is shaped with. */
-    TRAttribute color = makeAttribute(TRAttributeForegroundColor);
-    color.value.foregroundColor = 7;
-    first = createWithDefaults({ typefaceDefault, color,
+    /* A default that is the value used without one changes nothing, and neither does no value. */
+    TRAttribute noReplacement = makeAttribute(TRAttributeReplacement);
+    noReplacement.value.replacement = nullptr;
+    first = createWithDefaults({ typefaceDefault, replacementDefault, noReplacement,
         floatAttribute(TRAttributeTypeSize, &TRAttributeValue::typeSize, 16.0f),
         floatAttribute(TRAttributeScaleX, &TRAttributeValue::scaleX, 1.0f) });
     assert(isEqual(base, first));
@@ -1573,6 +1580,44 @@ void TypesetterTests::testEqualityOfDefaults() {
     TRReplacementRelease(replacement);
     TRTypefaceRelease(reloaded);
     TRTypefaceRelease(typeface);
+}
+
+void TypesetterTests::testDefaultsInSheenBidiText() {
+    TRAttribute defaults[2] = {};
+    defaults[0].type = TRAttributeTypeSize;
+    defaults[0].value.typeSize = 20.0f;
+    defaults[1].type = TRAttributeForegroundColor;
+    defaults[1].value.foregroundColor = 7;
+
+    TRMutableTypesetterRef text = TRTypesetterCreateMutable(TRStringEncodingUTF16, defaults, 2);
+    assert(TRTypesetterAppendCodeUnits(text, u"abcd", 4));
+    assert(TRTypesetterSetAttribute(text, 1, 1, &defaults[0]));
+
+    /* The queries of SheenBidi report the defaults, and a set value that equals one merges. */
+    SBTextRef sbText = TRTypesetterGetSheenBidiText(text);
+    SBAttributeListRef list = SBAttributeListCreate();
+    assert(SBTextGetRunInfo(sbText, 0, 4, SBTextRunBoundaryAttribute, nullptr, nullptr, nullptr,
+        list) == 4);
+    /* The two defaults that are given, and the five other values that are used without one. */
+    assert(SBAttributeListGetCount(list) == 7);
+    SBAttributeListRelease(list);
+
+    /* The attributes of the typesetter are the set ones, so a set value ends their run. */
+    const TRUInteger lengths[] = { 1, 1, 2 };
+    const TRUInteger counts[] = { 0, 1, 0 };
+    TRUInteger index = 0;
+
+    for (size_t i = 0; i < 3; i++) {
+        TRUInteger length = 0;
+        TRAttributeListRef attributes = TRTypesetterCopyAttributes(text, index, &length);
+
+        assert(length == lengths[i]);
+        assert(TRAttributeListGetCount(attributes) == counts[i]);
+        TRAttributeListRelease(attributes);
+        index += length;
+    }
+
+    TRTypesetterRelease(text);
 }
 
 void TypesetterTests::testEqualityAcrossEdits() {

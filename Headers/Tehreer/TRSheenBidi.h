@@ -29,6 +29,10 @@ TR_EXTERN_C_BEGIN
  * queries that its interface does not have, such as `SBTextGetParagraphInfo()`,
  * `SBTextGetRunInfo()` and `SBTextEnumerateVisualRuns()` of SheenBidi.
  *
+ * The text has the default attributes of the typesetter, along with the values that are used where
+ * there is no default, such as the type size of 16. An attribute that is not set has its default in
+ * the queries of SheenBidi. `SBTextGetExplicitAttributes()` gives the set ones only.
+ *
  * This header is not included by `Tehreer/Tehreer.h`, so that the rest of the interface does not
  * depend on SheenBidi. Including it needs the headers of SheenBidi, and its text interface is
  * available only if `SB_CONFIG_EXPERIMENTAL_TEXT_API` is defined.
