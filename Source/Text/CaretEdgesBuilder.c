@@ -20,25 +20,18 @@
 
 #include "CaretEdgesBuilder.h"
 
-/* Adds the advances of the glyphs from the reference index to the one that the cluster ends at. */
-static TRFloat SumClusterAdvance(TRBoolean isBackward, const TRFloat *glyphAdvances,
-    TRUInteger *refIndex, TRUInteger glyphIndex)
+/* Adds the advances of the glyphs from the start index up to the end one. */
+static TRFloat SumGlyphAdvances(const TRFloat *glyphAdvances, TRUInteger glyphStart,
+    TRUInteger glyphEnd)
 {
-    TRFloat clusterAdvance = 0.0f;
+    TRFloat advance = 0.0f;
+    TRUInteger index;
 
-    if (isBackward) {
-        while (*refIndex > glyphIndex) {
-            clusterAdvance += glyphAdvances[*refIndex - 1];
-            *refIndex -= 1;
-        }
-    } else {
-        while (*refIndex < glyphIndex) {
-            clusterAdvance += glyphAdvances[*refIndex - 1];
-            *refIndex += 1;
-        }
+    for (index = glyphStart; index < glyphEnd; index++) {
+        advance += glyphAdvances[index];
     }
 
-    return clusterAdvance;
+    return advance;
 }
 
 /* Divides the advance evenly between the caret stops of the cluster. */
@@ -66,6 +59,10 @@ static void DivideClusterAdvance(TRFloat clusterAdvance, TRUInteger totalStops,
 }
 
 /*
+ * The cluster map has the first glyph of each cluster. Going forward, a cluster ends where the next
+ * one starts. Going backward, it ends where the previous one starts, and the first cluster ends
+ * after the last glyph.
+ *
  * Glyph indexes are one-based here, so that a cluster boundary before the first glyph can be told
  * apart from the one at the start of the first cluster.
  */
@@ -74,7 +71,7 @@ static void BuildCaretAdvances(TRBoolean isBackward, const TRFloat *glyphAdvance
     const TRBoolean *caretStops, TRFloat *caretAdvances)
 {
     TRUInteger glyphIndex = clusterMap[0] + 1;
-    TRUInteger refIndex = glyphIndex;
+    TRUInteger refIndex = (isBackward ? glyphCount : glyphIndex - 1);
     TRUInteger totalStops = 0;
     TRUInteger clusterStart = 0;
     TRUInteger codeUnitIndex;
@@ -98,12 +95,14 @@ static void BuildCaretAdvances(TRBoolean isBackward, const TRFloat *glyphAdvance
             totalStops += 1;
 
             if (glyphIndex != oldIndex) {
-                TRFloat clusterAdvance = SumClusterAdvance(isBackward, glyphAdvances, &refIndex,
-                    glyphIndex);
+                TRUInteger glyphStart = (isBackward ? oldIndex - 1 : refIndex);
+                TRUInteger glyphEnd = (isBackward ? refIndex : glyphIndex - 1);
+                TRFloat clusterAdvance = SumGlyphAdvances(glyphAdvances, glyphStart, glyphEnd);
 
                 DivideClusterAdvance(clusterAdvance, totalStops, caretStops, codeUnitCount,
                     codeUnitIndex, &clusterStart, caretAdvances);
 
+                refIndex = (isBackward ? glyphStart : glyphEnd);
                 totalStops = 0;
             }
         }

@@ -69,6 +69,7 @@ void ComposedLineTests::run() {
     testRightToLeftParagraph();
     testRunsAreRelativeToTheirRange();
     testClusterCutByLine();
+    testBackwardClusterOfManyGlyphs();
     testJustifiedCopiesAreIndependent();
     testLineMetricsFromTallestRun();
     testBoundingBox();
@@ -904,6 +905,42 @@ void ComposedLineTests::testClusterCutByLine() {
     assert(TRGlyphRunGetClusterMapCount(run) == 3);
     assert(TRGlyphRunGetGlyphCount(run) == 2);
     assert(TRGlyphRunGetWidth(run) == A + Notdef / 2.0f);
+    TRComposedLineRelease(line);
+}
+
+/*
+ * A digit and a keycap between Urdu words make a left-to-right run of the Arabic script, which is
+ * shaped backward, and whose only cluster has a glyph for each of the two characters.
+ */
+void ComposedLineTests::testBackwardClusterOfManyGlyphs() {
+    Fixture f(u"2\u20E3 \u0645\u0644\u06A9", "NotoNastaliqUrdu-Regular.ttf", 100.0f);
+    TRComposedLineRef line = f.line(0, 6);
+    TRFloat lineAdvance = 0.0f;
+    bool isFound = false;
+
+    for (TRUInteger i = 0; i < TRComposedLineGetGlyphRunCount(line); i++) {
+        TRGlyphRunRef run = TRComposedLineGetGlyphRun(line, i);
+        const TRFloat *advances = TRGlyphRunGetGlyphAdvancesPtr(run);
+        TRFloat runAdvance = 0.0f;
+
+        for (TRUInteger j = 0; j < TRGlyphRunGetGlyphCount(run); j++) {
+            runAdvance += advances[j];
+        }
+
+        if (TRGlyphRunGetStartIndex(run) == 0) {
+            isFound = true;
+            assert(TRGlyphRunGetEndIndex(run) == 2);
+            assert(TRGlyphRunIsBackward(run));
+            assert(TRGlyphRunGetGlyphCount(run) == 2);
+        }
+
+        assert(fabsf(TRGlyphRunGetWidth(run) - runAdvance) < 1e-3f);
+        lineAdvance += runAdvance;
+    }
+
+    assert(isFound);
+    assert(fabsf(TRComposedLineGetWidth(line) - lineAdvance) < 1e-3f);
+
     TRComposedLineRelease(line);
 }
 

@@ -47,6 +47,7 @@ private:
     void testRightToLeftParagraph();
     void testRunsAreRelativeToTheirRange();
     void testClusterCutByLine();
+    void testBackwardClusterOfManyGlyphs();
     void testJustifiedCopiesAreIndependent();
     void testLineMetricsFromTallestRun();
     void testBoundingBox();

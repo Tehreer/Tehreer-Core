@@ -38,6 +38,7 @@ void CaretEdgesBuilderTests::run() {
     testCaretStops();
     testBackward();
     testBackwardLigature();
+    testBackwardDecomposition();
     testSingleCodeUnit();
     testSurrogatePair();
     testEmpty();
@@ -112,6 +113,18 @@ void CaretEdgesBuilderTests::testBackwardLigature() {
     vector<TRBoolean> stops = { TRTrue, TRFalse, TRTrue, TRTrue, TRFalse };
     assertEdges(build(true, true, { 10, 60 }, { 1, 1, 1, 0, 0 }, &stops),
         { 70, 40, 40, 10, 5, 0 });
+}
+
+void CaretEdgesBuilderTests::testBackwardDecomposition() {
+    /* The first cluster has two glyphs, which are the last ones of the run. */
+    assertEdges(build(true, true, { 10, 5, 5 }, { 1, 0 }), { 20, 10, 0 });
+    assertEdges(build(true, false, { 10, 5, 5 }, { 1, 0 }), { 0, 10, 20 });
+
+    /* A later cluster with two glyphs ends where the cluster before it starts. */
+    assertEdges(build(true, true, { 5, 5, 30 }, { 2, 0 }), { 40, 10, 0 });
+
+    /* The only cluster has all the glyphs. */
+    assertEdges(build(true, true, { 50, 50 }, { 0, 0 }), { 100, 50, 0 });
 }
 
 void CaretEdgesBuilderTests::testSingleCodeUnit() {

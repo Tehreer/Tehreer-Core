@@ -33,6 +33,7 @@ private:
     void testCaretStops();
     void testBackward();
     void testBackwardLigature();
+    void testBackwardDecomposition();
     void testSingleCodeUnit();
     void testSurrogatePair();
     void testEmpty();

@@ -417,6 +417,20 @@ void ShapingEngineTests::testBackwardOrder() {
     assert((clusterMap(result) == vector<TRUInteger>{ 2, 1, 0, 0 }));
     TRShapingResultRelease(result);
 
+    /* So does a code unit with no glyph in the middle, and not the cluster of the one after it. */
+    result = shape16(engine, u"a\u202Cbc", 4);
+    assert((glyphIDs(result) == vector<TRGlyphID>{ 3, 2, 1 }));
+    assert((clusterMap(result) == vector<TRUInteger>{ 2, 2, 1, 0 }));
+    TRShapingResultRelease(result);
+
+    /* A mark that has a glyph of its own stays in the cluster of its base, which spans both. */
+    result = shape16(engine, u"a\u0301b", 3);
+    assert(glyphIDs(result).size() == 3);
+    assert((clusterMap(result) == vector<TRUInteger>{ 1, 1, 0 }));
+    vector<TRFloat> advances = glyphAdvances(result);
+    assert(caretEdges(result).front() == advances[0] + advances[1] + advances[2]);
+    TRShapingResultRelease(result);
+
     /* With right-to-left direction it is the other way round. */
     TRShapingEngineSetWritingDirection(engine, TRWritingDirectionRightToLeft);
     result = shape16(engine, u"abc", 3);

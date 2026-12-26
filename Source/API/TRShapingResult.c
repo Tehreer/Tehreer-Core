@@ -55,24 +55,16 @@ static void BuildClusterMap(TRShapingResult *result, const hb_glyph_info_t *info
     /* A code unit with no neighbor that has a glyph takes the first glyph, not a code unit. */
     association = 0;
 
-    if (result->isBackward) {
-        /* Assign the same glyph index to the preceding code units. */
-        for (index = codeUnitCount; index > 0; index--) {
-            if (map[index - 1] == TRInvalidIndex) {
-                map[index - 1] = association;
-            }
-
-            association = map[index - 1];
+    /*
+     * A cluster has the index of its first code unit, so a code unit with no glyph of its own joins
+     * the one before it, whichever way the glyphs go.
+     */
+    for (index = 0; index < codeUnitCount; index++) {
+        if (map[index] == TRInvalidIndex) {
+            map[index] = association;
         }
-    } else {
-        /* Assign the same glyph index to the subsequent code units. */
-        for (index = 0; index < codeUnitCount; index++) {
-            if (map[index] == TRInvalidIndex) {
-                map[index] = association;
-            }
 
-            association = map[index];
-        }
+        association = map[index];
     }
 }
 
