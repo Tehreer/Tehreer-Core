@@ -19,6 +19,7 @@
 #include <API/TRAssert.h>
 #include <API/TRBase.h>
 #include <Core/AtomicPtr.h>
+#include <Core/AtomicUInt.h>
 #include <Core/Object.h>
 #include <Graphics/GlyphBitmap.h>
 
@@ -56,6 +57,8 @@ TR_INTERNAL TRGlyphImageRef TRGlyphImageCreate(GlyphBitmapRef bitmap)
         image->bitmap = bitmap;
         AtomicPtrStore(&image->_nativeData, NULL);
         image->_destroyNativeData = NULL;
+        AtomicUIntInit(&image->_nativeByteCount, 0);
+        image->cacheEntry = NULL;
     } else {
         GlyphBitmapDestroy(bitmap);
     }
@@ -121,6 +124,16 @@ TRBoolean TRGlyphImageSetNativeData(TRGlyphImageRef image, void *data, void (*de
     }
 
     return isSet;
+}
+
+TRUInteger TRGlyphImageGetNativeByteCount(TRGlyphImageRef image)
+{
+    return AtomicUIntLoad(&image->_nativeByteCount);
+}
+
+void TRGlyphImageSetNativeByteCount(TRGlyphImageRef image, TRUInteger byteCount)
+{
+    AtomicUIntStore(&image->_nativeByteCount, byteCount);
 }
 
 TRGlyphImageRef TRGlyphImageRetain(TRGlyphImageRef image)

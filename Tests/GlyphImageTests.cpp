@@ -130,9 +130,14 @@ void GlyphImageTests::testNativeData() {
 
     /* Nothing can be attached without data. */
     assert(!TRGlyphImageSetNativeData(image, nullptr, destroyData));
+    assert(TRGlyphImageGetNativeByteCount(image) == 0);
 
     assert(TRGlyphImageSetNativeData(image, &first, destroyData));
     assert(TRGlyphImageGetNativeData(image) == &first);
+
+    TRGlyphImageSetNativeByteCount(image, 48);
+    assert(TRGlyphImageGetNativeByteCount(image) == 48);
+    assert(TRGlyphImageGetByteCount(image) == 6);
 
     /* The first data stays, and the caller keeps the ownership of the one that lost. */
     assert(!TRGlyphImageSetNativeData(image, &second, destroyData));

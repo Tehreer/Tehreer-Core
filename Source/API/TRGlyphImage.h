@@ -22,14 +22,23 @@
 
 #include <API/TRBase.h>
 #include <Core/AtomicPtr.h>
+#include <Core/AtomicUInt.h>
 #include <Core/Object.h>
 #include <Graphics/GlyphBitmap.h>
 
+struct _GlyphCacheEntry;
+
+/*
+ * The cache entry is the one that holds the image, or NULL if there is none. It belongs to the cache,
+ * and is guarded by its mutex.
+ */
 typedef struct _TRGlyphImage {
     ObjectBase _base;
     GlyphBitmapRef bitmap;
     AtomicPtr _nativeData;
     void (*_destroyNativeData)(void *data);
+    AtomicUInt _nativeByteCount;
+    struct _GlyphCacheEntry *cacheEntry;
 } TRGlyphImage;
 
 /*

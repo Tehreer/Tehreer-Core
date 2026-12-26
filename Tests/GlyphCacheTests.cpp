@@ -57,6 +57,8 @@ void GlyphCacheTests::run() {
     testClearAndCapacity();
     testTableGrowth();
     testNativeDataFollowsImage();
+    testNativeDataIsCounted();
+    testNativeDataEvictsWhileEnumerating();
     testConcurrentLookups();
     testSeparateCaches();
 }
@@ -582,6 +584,70 @@ void GlyphCacheTests::testNativeDataFollowsImage() {
     image = TRRendererCreateGlyphImage(renderer, GlyphA);
     assert(TRGlyphImageGetNativeData(image) == nullptr);
     TRGlyphImageRelease(image);
+
+    TRRendererRelease(renderer);
+    TRGlyphCacheRelease(cache);
+    TRTypefaceRelease(typeface);
+}
+
+void GlyphCacheTests::testNativeDataIsCounted() {
+    TRGlyphCacheRef cache = TRGlyphCacheCreate(Megabyte);
+    TRTypefaceRef typeface = createTestTypeface("Roboto-Regular.abc.ttf");
+    TRRendererRef renderer = createRenderer(typeface, cache);
+    int marker = 1;
+
+    TRGlyphImageRef image = TRRendererCreateGlyphImage(renderer, GlyphA);
+    TRUInteger size = TRGlyphCacheGetSize(cache);
+
+    assert(TRGlyphImageSetNativeData(image, &marker, nullptr));
+    TRGlyphImageSetNativeByteCount(image, 5000);
+
+    /* It is counted once, however often the image is looked up. */
+    peek(renderer, GlyphA);
+    assert(TRGlyphCacheGetSize(cache) == size + 5000);
+    peek(renderer, GlyphA);
+    assert(TRGlyphCacheGetSize(cache) == size + 5000);
+
+    /* All of it is given back with the image. */
+    TRGlyphCacheClear(cache);
+    assert(TRGlyphCacheGetSize(cache) == 0);
+
+    TRGlyphImageRelease(image);
+    TRRendererRelease(renderer);
+    TRGlyphCacheRelease(cache);
+    TRTypefaceRelease(typeface);
+}
+
+void GlyphCacheTests::testNativeDataEvictsWhileEnumerating() {
+    TRGlyphCacheRef cache = TRGlyphCacheCreate(100 * 1024);
+    TRTypefaceRef typeface = createTestTypeface("Roboto-Regular.abc.ttf");
+    TRRendererRef renderer = createRenderer(typeface, cache);
+    const TRGlyphID glyphIDs[] = { GlyphA, GlyphB, GlyphC };
+    const TRPoint offsets[3] = {};
+    const TRFloat advances[] = { 20.0f, 20.0f, 20.0f };
+    static int marker = 1;
+
+    /* Each glyph is drawn once, with native data that lets only two of them stay. */
+    auto attach = [](void *, TRUInteger, TRGlyphImageRef image, TRPoint, TRFloat, TRFloat, TRBoolean *) {
+        if (TRGlyphImageSetNativeData(image, &marker, nullptr)) {
+            TRGlyphImageSetNativeByteCount(image, 40 * 1024);
+        }
+    };
+    TRRendererEnumerateGlyphPlacements(renderer, TRGlyphImageKindFill, glyphIDs, offsets, advances, 3,
+        attach, nullptr);
+
+    TRUInteger size = TRGlyphCacheGetSize(cache);
+    assert(size > 80 * 1024 && size <= 100 * 1024);
+
+    /* The one that was used first is gone, and an image larger than the cache does not stay. */
+    TRGlyphImageRef image = TRRendererCreateGlyphImage(renderer, GlyphA);
+    assert(TRGlyphImageGetNativeData(image) == nullptr);
+    TRGlyphImageRelease(image);
+
+    TRGlyphCacheSetCapacity(cache, 1024);
+    TRRendererEnumerateGlyphPlacements(renderer, TRGlyphImageKindFill, glyphIDs, offsets, advances, 3,
+        attach, nullptr);
+    assert(TRGlyphCacheGetSize(cache) <= 1024);
 
     TRRendererRelease(renderer);
     TRGlyphCacheRelease(cache);

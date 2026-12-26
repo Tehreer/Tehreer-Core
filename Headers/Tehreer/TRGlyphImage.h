@@ -149,6 +149,30 @@ TR_PUBLIC TRBoolean TRGlyphImageSetNativeData(TRGlyphImageRef image, void *data,
     void (*destroy)(void *data));
 
 /**
+ * Returns the size of the native data in bytes, as it was told with
+ * `TRGlyphImageSetNativeByteCount`.
+ *
+ * @param image
+ *      The image.
+ * @return
+ *      The size of the native data in bytes, or zero if it was not told.
+ */
+TR_PUBLIC TRUInteger TRGlyphImageGetNativeByteCount(TRGlyphImageRef image);
+
+/**
+ * Tells how much memory the native data takes, so that the glyph cache that holds the image counts
+ * it too. It is meant to be called once, by whoever attached the data. The cache takes note of it
+ * when the function that enumerates or draws the glyph returns from its callback, or else when the
+ * image is looked up again.
+ *
+ * @param image
+ *      The image that the native data is attached to.
+ * @param byteCount
+ *      The size of the native data in bytes.
+ */
+TR_PUBLIC void TRGlyphImageSetNativeByteCount(TRGlyphImageRef image, TRUInteger byteCount);
+
+/**
  * Increments the reference count of an image.
  *
  * @param image

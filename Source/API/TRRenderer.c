@@ -630,6 +630,7 @@ void TRRendererEnumerateGlyphPlacements(TRRendererRef renderer, TRGlyphImageKind
     TRGlyphPlacementFunc func, void *userData)
 {
     TRBoolean shouldStop = TRFalse;
+    TRGlyphCacheRef cache = GetCache(renderer);
     TRFloat scaleX, scaleY;
     RunPen pen;
     TRUInteger index;
@@ -648,6 +649,7 @@ void TRRendererEnumerateGlyphPlacements(TRRendererRef renderer, TRGlyphImageKind
                  : TRRendererCreateGlyphImage(renderer, glyphIDs[index]));
 
         if (image) {
+            TRUInteger nativeByteCount = TRGlyphImageGetNativeByteCount(image);
             TRPoint origin;
 
             origin.x = TRRendererRoundPixel(pen.penX + offsetX
@@ -656,6 +658,11 @@ void TRRendererEnumerateGlyphPlacements(TRRendererRef renderer, TRGlyphImageKind
                                             - ((TRFloat)TRGlyphImageGetTop(image) * scaleY));
 
             func(userData, index, image, origin, scaleX, scaleY, &shouldStop);
+
+            /* The callback is where a wrapper attaches its own copy of the pixels. */
+            if (TRGlyphImageGetNativeByteCount(image) != nativeByteCount) {
+                TRGlyphCacheUpdateImageSize(cache, image);
+            }
             TRGlyphImageRelease(image);
         }
 

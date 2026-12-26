@@ -87,4 +87,10 @@ TR_INTERNAL TRGlyphImageRef TRGlyphCacheCopyStrokeImage(TRGlyphCacheRef cache,
 TR_INTERNAL TRPathRef TRGlyphCacheCopyPath(TRGlyphCacheRef cache, const GlyphDataKey *key,
     TRGlyphID glyphID);
 
+/*
+ * Counts the image anew after the size of its native data was told, and drops glyphs if the capacity
+ * is exceeded now. The image MUST come from this cache, whether or not it is still in there.
+ */
+TR_INTERNAL void TRGlyphCacheUpdateImageSize(TRGlyphCacheRef cache, TRGlyphImageRef image);
+
 #endif

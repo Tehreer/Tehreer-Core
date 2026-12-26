@@ -145,8 +145,33 @@ static void SetupKey(CacheKey *key, TRUInt32 kind, const GlyphDataKey *dataKey, 
     key->glyphID = glyphID;
 }
 
+static TRUInteger GetPathSize(TRPathRef path)
+{
+    const FT_Outline *outline = &path->outline;
+
+    return (TRUInteger)outline->n_points * (sizeof(FT_Vector) + sizeof(char))
+         + (TRUInteger)outline->n_contours * sizeof(short);
+}
+
+static TRUInteger GetImageSize(TRGlyphImageRef image)
+{
+    return TRGlyphImageGetByteCount(image) + TRGlyphImageGetNativeByteCount(image);
+}
+
 /* The cache MUST be locked by the caller for all of the functions below, until the rendering
  * ones. */
+
+/* Counts what the entry holds now. The native data of its image can come at any time. */
+static void UpdateEntrySize(TRGlyphCacheRef cache, GlyphCacheEntry *entry)
+{
+    cache->size -= entry->size;
+
+    entry->size = sizeof(GlyphCacheEntry)
+                + (entry->image ? GetImageSize(entry->image) : 0)
+                + (entry->path ? GetPathSize(entry->path) : 0);
+
+    cache->size += entry->size;
+}
 
 static void UnlinkFromList(TRGlyphCacheRef cache, GlyphCacheEntry *entry)
 {
@@ -200,6 +225,7 @@ static void RemoveEntry(TRGlyphCacheRef cache, GlyphCacheEntry *entry)
     cache->entryCount -= 1;
 
     if (entry->image) {
+        entry->image->cacheEntry = NULL;
         TRGlyphImageRelease(entry->image);
     }
     if (entry->path) {
@@ -261,6 +287,7 @@ static GlyphCacheEntry *FindEntry(TRGlyphCacheRef cache, const CacheKey *key, TR
                 UnlinkFromList(cache, entry);
                 LinkAsFirst(cache, entry);
             }
+            UpdateEntrySize(cache, entry);
 
             foundEntry = entry;
             break;
@@ -309,45 +336,31 @@ static GlyphCacheEntry *GetEntry(TRGlyphCacheRef cache, const CacheKey *key)
     return (entry ? entry : CreateEntry(cache, key, hash));
 }
 
-static TRUInteger GetPathSize(TRPathRef path)
-{
-    const FT_Outline *outline = &path->outline;
-
-    return (TRUInteger)outline->n_points * (sizeof(FT_Vector) + sizeof(char))
-         + (TRUInteger)outline->n_contours * sizeof(short);
-}
-
 /* Replaces the values of an entry, taking over the references that it is given. */
 static void StoreImage(TRGlyphCacheRef cache, GlyphCacheEntry *entry, TRGlyphImageRef image)
 {
-    cache->size -= entry->size;
-
     if (entry->image) {
+        entry->image->cacheEntry = NULL;
         TRGlyphImageRelease(entry->image);
     }
 
     entry->image = image;
-    entry->size = sizeof(GlyphCacheEntry)
-                + (entry->image ? TRGlyphImageGetByteCount(entry->image) : 0)
-                + (entry->path ? GetPathSize(entry->path) : 0);
+    if (image) {
+        image->cacheEntry = entry;
+    }
 
-    cache->size += entry->size;
+    UpdateEntrySize(cache, entry);
 }
 
 static void StorePath(TRGlyphCacheRef cache, GlyphCacheEntry *entry, TRPathRef path)
 {
-    cache->size -= entry->size;
-
     if (entry->path) {
         TRPathRelease(entry->path);
     }
 
     entry->path = path;
-    entry->size = sizeof(GlyphCacheEntry)
-                + (entry->image ? TRGlyphImageGetByteCount(entry->image) : 0)
-                + (entry->path ? GetPathSize(entry->path) : 0);
 
-    cache->size += entry->size;
+    UpdateEntrySize(cache, entry);
 }
 
 /* Rendering must not be done with the cache locked. The functions after it lock it on their own. */
@@ -618,6 +631,19 @@ TR_INTERNAL TRPathRef TRGlyphCacheCopyPath(TRGlyphCacheRef cache, const GlyphDat
     }
 
     return path;
+}
+
+TR_INTERNAL void TRGlyphCacheUpdateImageSize(TRGlyphCacheRef cache, TRGlyphImageRef image)
+{
+    MutexLock(&cache->mutex);
+
+    /* The image may have been dropped from the cache in the meantime. */
+    if (image->cacheEntry) {
+        UpdateEntrySize(cache, image->cacheEntry);
+        TrimCache(cache);
+    }
+
+    MutexUnlock(&cache->mutex);
 }
 
 TRGlyphCacheRef TRGlyphCacheCreate(TRUInteger capacity)

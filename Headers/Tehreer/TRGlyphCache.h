@@ -24,6 +24,8 @@ TR_EXTERN_C_BEGIN
 /**
  * A cache of the images and outlines of glyphs. It keeps the most recently used ones within a
  * capacity that is measured in bytes, and drops the least recently used ones when it is exceeded.
+ * The native data of an image counts too, if its size was told with
+ * `TRGlyphImageSetNativeByteCount`.
  *
  * A cache can be used from multiple threads. A glyph that is dropped while it is still in use
  * stays alive until its last user lets go of it.

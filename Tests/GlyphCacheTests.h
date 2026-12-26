@@ -41,6 +41,8 @@ private:
     void testClearAndCapacity();
     void testTableGrowth();
     void testNativeDataFollowsImage();
+    void testNativeDataIsCounted();
+    void testNativeDataEvictsWhileEnumerating();
     void testConcurrentLookups();
     void testSeparateCaches();
 };
