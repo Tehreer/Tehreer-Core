@@ -59,6 +59,7 @@ void GlyphCacheTests::run() {
     testNativeDataFollowsImage();
     testNativeDataIsCounted();
     testNativeDataEvictsWhileEnumerating();
+    testCacheIsReplacedWhileEnumerating();
     testConcurrentLookups();
     testSeparateCaches();
 }
@@ -651,6 +652,42 @@ void GlyphCacheTests::testNativeDataEvictsWhileEnumerating() {
 
     TRRendererRelease(renderer);
     TRGlyphCacheRelease(cache);
+    TRTypefaceRelease(typeface);
+}
+
+void GlyphCacheTests::testCacheIsReplacedWhileEnumerating() {
+    struct Context {
+        TRRendererRef renderer;
+        TRGlyphCacheRef cache;
+    };
+    TRGlyphCacheRef first = TRGlyphCacheCreate(Megabyte);
+    TRGlyphCacheRef second = TRGlyphCacheCreate(Megabyte);
+    TRTypefaceRef typeface = createTestTypeface("Roboto-Regular.abc.ttf");
+    TRRendererRef renderer = createRenderer(typeface, first);
+    const TRGlyphID glyphIDs[] = { GlyphA, GlyphB, GlyphC };
+    const TRPoint offsets[3] = {};
+    const TRFloat advances[] = { 20.0f, 20.0f, 20.0f };
+    Context context = { renderer, second };
+
+    /* The renderer has the only reference to the first cache, which goes away in the first call. */
+    TRGlyphCacheRelease(first);
+
+    auto replace = [](void *userData, TRUInteger, TRGlyphImageRef image, TRPoint, TRFloat, TRFloat,
+                      TRBoolean *) {
+        auto context = static_cast<Context *>(userData);
+        TRRendererSetGlyphCache(context->renderer, context->cache);
+        TRGlyphImageSetNativeByteCount(image, 40 * 1024);
+    };
+    TRRendererEnumerateGlyphPlacements(renderer, TRGlyphImageKindFill, glyphIDs, offsets, advances, 3,
+        replace, &context);
+
+    /* The run takes all of its images from the first cache, and the next one uses the second. */
+    assert(TRGlyphCacheGetSize(second) == 0);
+    peek(renderer, GlyphA);
+    assert(TRGlyphCacheGetSize(second) > 0);
+
+    TRRendererRelease(renderer);
+    TRGlyphCacheRelease(second);
     TRTypefaceRelease(typeface);
 }
 

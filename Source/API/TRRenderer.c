@@ -126,6 +126,50 @@ static void GetImageScale(const TRRenderer *renderer, TRFloat *scaleX, TRFloat *
     }
 }
 
+/* Returns NULL if the renderer has no typeface or there is no cache. */
+static TRGlyphImageRef CopyGlyphImage(const TRRenderer *renderer, TRGlyphCacheRef cache,
+    TRGlyphID glyphID)
+{
+    TRGlyphImageRef glyphImage = NULL;
+
+    if (renderer->typeface && cache) {
+        TRFloat scaleX, scaleY;
+        GlyphDataKey key;
+
+        SetupDataKey(renderer, &key, &scaleX, &scaleY);
+
+        glyphImage = TRGlyphCacheCopyImage(cache, &key, glyphID, renderer->foregroundColor);
+    }
+
+    return glyphImage;
+}
+
+/* Returns NULL if the renderer has no typeface or there is no cache. */
+static TRGlyphImageRef CopyStrokeImage(const TRRenderer *renderer, TRGlyphCacheRef cache,
+    TRGlyphID glyphID)
+{
+    TRGlyphImageRef strokeImage = NULL;
+
+    if (renderer->typeface && cache) {
+        TRFloat radius = NumberMax(renderer->strokeRadius, 0.0f);
+        TRFloat miter = NumberMax(renderer->strokeMiter, 0.0f);
+        TRFloat scaleX, scaleY;
+        GlyphDataKey key;
+        GlyphStrokeKey strokeKey;
+
+        SetupDataKey(renderer, &key, &scaleX, &scaleY);
+
+        strokeKey.lineRadius = NumberToFixed(radius, 64.0f);
+        strokeKey.lineCap = renderer->strokeCap;
+        strokeKey.lineJoin = renderer->strokeJoin;
+        strokeKey.miterLimit = NumberToFixed(miter, 65536.0f);
+
+        strokeImage = TRGlyphCacheCopyStrokeImage(cache, &key, &strokeKey, glyphID);
+    }
+
+    return strokeImage;
+}
+
 /* ---------- Run Pen ---------- */
 
 static void BeginGlyph(const TRRenderer *renderer, RunPen *pen, const TRPoint *offsets,
@@ -473,44 +517,12 @@ TRBoolean TRRendererIsRenderable(TRRendererRef renderer)
 
 TRGlyphImageRef TRRendererCreateGlyphImage(TRRendererRef renderer, TRGlyphID glyphID)
 {
-    TRGlyphImageRef glyphImage = NULL;
-    TRGlyphCacheRef cache = GetCache(renderer);
-
-    if (renderer->typeface && cache) {
-        TRFloat scaleX, scaleY;
-        GlyphDataKey key;
-
-        SetupDataKey(renderer, &key, &scaleX, &scaleY);
-
-        glyphImage = TRGlyphCacheCopyImage(cache, &key, glyphID, renderer->foregroundColor);
-    }
-
-    return glyphImage;
+    return CopyGlyphImage(renderer, GetCache(renderer), glyphID);
 }
 
 TRGlyphImageRef TRRendererCreateStrokeImage(TRRendererRef renderer, TRGlyphID glyphID)
 {
-    TRGlyphImageRef strokeImage = NULL;
-    TRGlyphCacheRef cache = GetCache(renderer);
-
-    if (renderer->typeface && cache) {
-        TRFloat radius = NumberMax(renderer->strokeRadius, 0.0f);
-        TRFloat miter = NumberMax(renderer->strokeMiter, 0.0f);
-        TRFloat scaleX, scaleY;
-        GlyphDataKey key;
-        GlyphStrokeKey strokeKey;
-
-        SetupDataKey(renderer, &key, &scaleX, &scaleY);
-
-        strokeKey.lineRadius = NumberToFixed(radius, 64.0f);
-        strokeKey.lineCap = renderer->strokeCap;
-        strokeKey.lineJoin = renderer->strokeJoin;
-        strokeKey.miterLimit = NumberToFixed(miter, 65536.0f);
-
-        strokeImage = TRGlyphCacheCopyStrokeImage(cache, &key, &strokeKey, glyphID);
-    }
-
-    return strokeImage;
+    return CopyStrokeImage(renderer, GetCache(renderer), glyphID);
 }
 
 TRPathRef TRRendererCreateGlyphPath(TRRendererRef renderer, TRGlyphID glyphID)
@@ -635,6 +647,11 @@ void TRRendererEnumerateGlyphPlacements(TRRendererRef renderer, TRGlyphImageKind
     RunPen pen;
     TRUInteger index;
 
+    /* The callback can give the renderer another cache, so keep this one until the run ends. */
+    if (cache) {
+        TRGlyphCacheRetain(cache);
+    }
+
     GetImageScale(renderer, &scaleX, &scaleY);
     SetupPen(renderer, &pen);
 
@@ -645,8 +662,8 @@ void TRRendererEnumerateGlyphPlacements(TRRendererRef renderer, TRGlyphImageKind
         BeginGlyph(renderer, &pen, offsets, advances, index, &offsetX, &offsetY, &advance);
 
         image = (kind == TRGlyphImageKindStroke
-                 ? TRRendererCreateStrokeImage(renderer, glyphIDs[index])
-                 : TRRendererCreateGlyphImage(renderer, glyphIDs[index]));
+                 ? CopyStrokeImage(renderer, cache, glyphIDs[index])
+                 : CopyGlyphImage(renderer, cache, glyphIDs[index]));
 
         if (image) {
             TRUInteger nativeByteCount = TRGlyphImageGetNativeByteCount(image);
@@ -667,6 +684,10 @@ void TRRendererEnumerateGlyphPlacements(TRRendererRef renderer, TRGlyphImageKind
         }
 
         EndGlyph(&pen, advance);
+    }
+
+    if (cache) {
+        TRGlyphCacheRelease(cache);
     }
 }
 

@@ -674,7 +674,8 @@ TR_PUBLIC TRRect TRRendererComputeRunInkBox(TRRendererRef renderer, const TRGlyp
  * relative to the right end of the run.
  *
  * The images are retained only while the function is being called, so nothing has to be released
- * by the caller.
+ * by the caller. All of them come from the glyph cache that the renderer has at the start, even if
+ * the function gives it another one.
  *
  * @param renderer
  *      The renderer.

@@ -43,6 +43,7 @@ private:
     void testNativeDataFollowsImage();
     void testNativeDataIsCounted();
     void testNativeDataEvictsWhileEnumerating();
+    void testCacheIsReplacedWhileEnumerating();
     void testConcurrentLookups();
     void testSeparateCaches();
 };
