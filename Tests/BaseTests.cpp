@@ -100,7 +100,7 @@ void BaseTests::testVersion() {
     assert(version != nullptr);
     assert(std::strcmp(version, TEHREER_VERSION_STRING) == 0);
     assert(TEHREER_VERSION_MAJOR == 0);
-    assert(TEHREER_VERSION_MINOR == 1);
+    assert(TEHREER_VERSION_MINOR == 2);
     assert(TEHREER_VERSION_PATCH == 0);
 }
 

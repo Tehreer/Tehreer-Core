@@ -24,18 +24,18 @@ TR_EXTERN_C_BEGIN
 /** The major version number of the library. */
 #define TEHREER_VERSION_MAJOR      0
 /** The minor version number of the library. */
-#define TEHREER_VERSION_MINOR      1
+#define TEHREER_VERSION_MINOR      2
 /** The patch version number of the library. */
 #define TEHREER_VERSION_PATCH      0
 /** The version of the library as a string in the form `"MAJOR.MINOR.PATCH"`. */
-#define TEHREER_VERSION_STRING     "0.1.0"
+#define TEHREER_VERSION_STRING     "0.2.0"
 
 /**
  * Returns the version of the linked library, in the form `"MAJOR.MINOR.PATCH"`. It can differ
  * from `TEHREER_VERSION_STRING` when the headers and the library come from different releases.
  *
  * @return
- *      A constant null-terminated string, e.g. `"0.1.0"`.
+ *      A constant null-terminated string, e.g. `"0.2.0"`.
  */
 TR_PUBLIC const char *TRVersionGetString(void);
 

@@ -203,12 +203,13 @@ target_link_libraries(Tehreer
   PUBLIC
     SheenBidi
 )
+# Minor versions can break the ABI until 1.0, so the name of the shared library has both numbers.
 set_target_properties(Tehreer PROPERTIES
   C_STANDARD 90
   C_STANDARD_REQUIRED ON
   C_EXTENSIONS OFF
   VERSION ${PROJECT_VERSION}
-  SOVERSION ${PROJECT_VERSION_MAJOR}
+  SOVERSION ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
 )
 add_library(Tehreer::Tehreer ALIAS Tehreer)
 add_sanitizers(Tehreer)
@@ -539,10 +540,11 @@ set(ConfigPackageLocation "${CMAKE_INSTALL_LIBDIR}/cmake/Tehreer")
 
 include(CMakePackageConfigHelpers)
 
+# Minor versions can break the API until 1.0.
 write_basic_package_version_file(
   "${CMAKE_CURRENT_BINARY_DIR}/Tehreer/TehreerConfigVersion.cmake"
   VERSION ${PROJECT_VERSION}
-  COMPATIBILITY SameMajorVersion
+  COMPATIBILITY SameMinorVersion
 )
 
 configure_package_config_file(Tehreer.cmake.in
