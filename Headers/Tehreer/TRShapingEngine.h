@@ -222,8 +222,8 @@ TR_PUBLIC void TRShapingEngineSetShapingOrder(TRShapingEngineRef engine,
     TRShapingOrder shapingOrder);
 
 /**
- * Returns the OpenType features that are applied on the whole text. Their number is given by
- * `TRShapingEngineGetOpenTypeFeatureCount()`.
+ * Returns the font features that are applied on the whole text. Their number is given by
+ * `TRShapingEngineGetFontFeatureCount()`.
  *
  * @param engine
  *      The shaping engine.
@@ -231,21 +231,21 @@ TR_PUBLIC void TRShapingEngineSetShapingOrder(TRShapingEngineRef engine,
  *      The features, which are owned by the engine and valid until the features are set again or
  *      the engine is released, or `NULL` if there are none, which is the case for a new engine.
  */
-TR_PUBLIC const TROpenTypeFeature *TRShapingEngineGetOpenTypeFeaturesPtr(TRShapingEngineRef engine);
+TR_PUBLIC const TRFontFeature *TRShapingEngineGetFontFeaturesPtr(TRShapingEngineRef engine);
 
 /**
- * Returns the number of OpenType features that are applied on the whole text.
+ * Returns the number of font features that are applied on the whole text.
  *
  * @param engine
  *      The shaping engine.
  * @return
  *      The number of features, or zero for a new engine.
  */
-TR_PUBLIC TRUInteger TRShapingEngineGetOpenTypeFeatureCount(TRShapingEngineRef engine);
+TR_PUBLIC TRUInteger TRShapingEngineGetFontFeatureCount(TRShapingEngineRef engine);
 
 /**
- * Sets the OpenType features to apply on the whole text. The features are copied, and they replace
- * the ones that were set before.
+ * Sets the font features to apply on the whole text. The features are copied, and they replace the
+ * ones that were set before.
  *
  * @param engine
  *      The shaping engine.
@@ -257,8 +257,8 @@ TR_PUBLIC TRUInteger TRShapingEngineGetOpenTypeFeatureCount(TRShapingEngineRef e
  *      `TRTrue` if the features were set. `TRFalse` if they could not be stored, in which case the
  *      previous ones are kept.
  */
-TR_PUBLIC TRBoolean TRShapingEngineSetOpenTypeFeatures(TRShapingEngineRef engine,
-    const TROpenTypeFeature *features, TRUInteger count);
+TR_PUBLIC TRBoolean TRShapingEngineSetFontFeatures(TRShapingEngineRef engine,
+    const TRFontFeature *features, TRUInteger count);
 
 /**
  * Shapes a run of text into glyphs, with the typeface, size, script, language, direction, order and

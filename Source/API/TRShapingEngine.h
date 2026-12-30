@@ -32,7 +32,7 @@ typedef struct _TRShapingEngine {
     TRTag languageTag;
     TRWritingDirection writingDirection;
     TRShapingOrder shapingOrder;
-    TROpenTypeFeature *features;
+    TRFontFeature *features;
     TRUInteger featureCount;
 } TRShapingEngine;
 

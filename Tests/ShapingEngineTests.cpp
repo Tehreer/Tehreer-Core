@@ -56,7 +56,7 @@ void ShapingEngineTests::run() {
     testSurrogatePair();
     testCaretEdges();
     testCaretStops();
-    testOpenTypeFeatures();
+    testFontFeatures();
     testVariationTypeface();
     testTypefaceIsRetained();
     testResultOutlivesEngine();
@@ -142,8 +142,8 @@ void ShapingEngineTests::testGetters() {
     assert(TRShapingEngineGetLanguageTag(engine) == TRTagMake('d', 'f', 'l', 't'));
     assert(TRShapingEngineGetWritingDirection(engine) == TRWritingDirectionLeftToRight);
     assert(TRShapingEngineGetShapingOrder(engine) == TRShapingOrderForward);
-    assert(TRShapingEngineGetOpenTypeFeaturesPtr(engine) == nullptr);
-    assert(TRShapingEngineGetOpenTypeFeatureCount(engine) == 0);
+    assert(TRShapingEngineGetFontFeaturesPtr(engine) == nullptr);
+    assert(TRShapingEngineGetFontFeatureCount(engine) == 0);
 
     /* Round trip of every setter. */
     TRShapingEngineSetTypeface(engine, typeface);
@@ -175,27 +175,27 @@ void ShapingEngineTests::testGetters() {
     assert(TRShapingEngineGetTypeface(engine) == nullptr);
 
     /* Features are copied, replaced and cleared. */
-    TROpenTypeFeature features[] = {
+    TRFontFeature features[] = {
         { TRTagMake('l', 'i', 'g', 'a'), 0 },
         { TRTagMake('k', 'e', 'r', 'n'), 1 }
     };
-    assert(TRShapingEngineSetOpenTypeFeatures(engine, features, 2));
-    assert(TRShapingEngineGetOpenTypeFeatureCount(engine) == 2);
+    assert(TRShapingEngineSetFontFeatures(engine, features, 2));
+    assert(TRShapingEngineGetFontFeatureCount(engine) == 2);
 
-    const TROpenTypeFeature *stored = TRShapingEngineGetOpenTypeFeaturesPtr(engine);
+    const TRFontFeature *stored = TRShapingEngineGetFontFeaturesPtr(engine);
     assert(stored != nullptr);
     assert(stored != features);
     assert(stored[0].tag == TRTagMake('l', 'i', 'g', 'a') && stored[0].value == 0);
     assert(stored[1].tag == TRTagMake('k', 'e', 'r', 'n') && stored[1].value == 1);
 
-    TROpenTypeFeature one[] = { { TRTagMake('s', 'm', 'c', 'p'), 1 } };
-    assert(TRShapingEngineSetOpenTypeFeatures(engine, one, 1));
-    assert(TRShapingEngineGetOpenTypeFeatureCount(engine) == 1);
-    assert(TRShapingEngineGetOpenTypeFeaturesPtr(engine)[0].tag == TRTagMake('s', 'm', 'c', 'p'));
+    TRFontFeature one[] = { { TRTagMake('s', 'm', 'c', 'p'), 1 } };
+    assert(TRShapingEngineSetFontFeatures(engine, one, 1));
+    assert(TRShapingEngineGetFontFeatureCount(engine) == 1);
+    assert(TRShapingEngineGetFontFeaturesPtr(engine)[0].tag == TRTagMake('s', 'm', 'c', 'p'));
 
-    assert(TRShapingEngineSetOpenTypeFeatures(engine, nullptr, 0));
-    assert(TRShapingEngineGetOpenTypeFeatureCount(engine) == 0);
-    assert(TRShapingEngineGetOpenTypeFeaturesPtr(engine) == nullptr);
+    assert(TRShapingEngineSetFontFeatures(engine, nullptr, 0));
+    assert(TRShapingEngineGetFontFeatureCount(engine) == 0);
+    assert(TRShapingEngineGetFontFeaturesPtr(engine) == nullptr);
 
     TRShapingEngineRelease(engine);
     TRTypefaceRelease(other);
@@ -505,17 +505,17 @@ void ShapingEngineTests::testCaretStops() {
     TRTypefaceRelease(typeface);
 }
 
-void ShapingEngineTests::testOpenTypeFeatures() {
+void ShapingEngineTests::testFontFeatures() {
     TRTypefaceRef typeface = createTestTypeface("Roboto-Regular.abc.ttf");
     TRShapingEngineRef engine = createEngine(typeface);
 
     TRShapingResultRef plain = shape16(engine, u"abc", 3);
 
-    TROpenTypeFeature features[] = {
+    TRFontFeature features[] = {
         { TRTagMake('l', 'i', 'g', 'a'), 0 },
         { TRTagMake('k', 'e', 'r', 'n'), 0 }
     };
-    assert(TRShapingEngineSetOpenTypeFeatures(engine, features, 2));
+    assert(TRShapingEngineSetFontFeatures(engine, features, 2));
     assert(engine->featureCount == 2);
 
     /* The features are copied. */
@@ -530,12 +530,12 @@ void ShapingEngineTests::testOpenTypeFeatures() {
     TRShapingResultRelease(result);
 
     /* Replacing and removing them. */
-    TROpenTypeFeature one[] = { { TRTagMake('k', 'e', 'r', 'n'), 1 } };
-    assert(TRShapingEngineSetOpenTypeFeatures(engine, one, 1));
+    TRFontFeature one[] = { { TRTagMake('k', 'e', 'r', 'n'), 1 } };
+    assert(TRShapingEngineSetFontFeatures(engine, one, 1));
     assert(engine->featureCount == 1);
     assert(engine->features[0].value == 1);
 
-    assert(TRShapingEngineSetOpenTypeFeatures(engine, nullptr, 0));
+    assert(TRShapingEngineSetFontFeatures(engine, nullptr, 0));
     assert(engine->featureCount == 0);
     assert(engine->features == nullptr);
 

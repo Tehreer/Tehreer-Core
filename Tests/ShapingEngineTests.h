@@ -41,7 +41,7 @@ private:
     void testSurrogatePair();
     void testCaretEdges();
     void testCaretStops();
-    void testOpenTypeFeatures();
+    void testFontFeatures();
     void testVariationTypeface();
     void testTypefaceIsRetained();
     void testResultOutlivesEngine();

@@ -115,7 +115,7 @@ static TRBoolean AppendRun(ResolverContext *context, TextRunRef textRun)
 /* Sets the features of the style on the engine, which are none if the style has no features. */
 static TRBoolean SetupFeatures(TRShapingEngineRef engine, const ShapingStyle *style)
 {
-    const TROpenTypeFeature *features = NULL;
+    const TRFontFeature *features = NULL;
     TRUInteger count = 0;
 
     if (style->fontFeatures) {
@@ -123,7 +123,7 @@ static TRBoolean SetupFeatures(TRShapingEngineRef engine, const ShapingStyle *st
         count = TRFontFeaturesGetCount(style->fontFeatures);
     }
 
-    return TRShapingEngineSetOpenTypeFeatures(engine, features, count);
+    return TRShapingEngineSetFontFeatures(engine, features, count);
 }
 
 static TextRunRef ShapeIntrinsicRun(ResolverContext *context, const UniformRun *run)

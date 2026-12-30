@@ -941,7 +941,7 @@ void TypesetterTests::testLanguageAndFeatureAttributes() {
     language.value.language = TRTagMake('T', 'R', 'K', ' ');
     TRTypesetterSetAttribute(text, 3, 3, &language);
 
-    TROpenTypeFeature smallCaps = { TRTagMake('s', 'm', 'c', 'p'), 1 };
+    TRFontFeature smallCaps = { TRTagMake('s', 'm', 'c', 'p'), 1 };
     TRFontFeaturesRef features = TRFontFeaturesCreate(&smallCaps, 1);
     TRFontFeaturesRef sameFeatures = TRFontFeaturesCreate(&smallCaps, 1);
     assert(features != nullptr && sameFeatures != nullptr && features != sameFeatures);
@@ -968,7 +968,7 @@ void TypesetterTests::testLanguageAndFeatureAttributes() {
     TRTypesetterRelease(typesetter);
 
     /* Another set of settings, or a different value, is a different run. */
-    TROpenTypeFeature tabular[] = { { TRTagMake('t', 'n', 'u', 'm'), 1 } };
+    TRFontFeature tabular[] = { { TRTagMake('t', 'n', 'u', 'm'), 1 } };
     TRFontFeaturesRef other = TRFontFeaturesCreate(tabular, 1);
     featureAttribute.value.fontFeatures = other;
     TRTypesetterSetAttribute(text, 8, 1, &featureAttribute);
@@ -1440,8 +1440,8 @@ void TypesetterTests::testUnequalAttributes() {
     ReplacementState state;
     TRReplacementRef replacement = createReplacement(&state, false);
     TRReplacementRef otherReplacement = createReplacement(&state, false);
-    TROpenTypeFeature smallCaps = { TRTagMake('s', 'm', 'c', 'p'), 1 };
-    TROpenTypeFeature tabular = { TRTagMake('t', 'n', 'u', 'm'), 1 };
+    TRFontFeature smallCaps = { TRTagMake('s', 'm', 'c', 'p'), 1 };
+    TRFontFeature tabular = { TRTagMake('t', 'n', 'u', 'm'), 1 };
     TRFontFeaturesRef features = TRFontFeaturesCreate(&smallCaps, 1);
     TRFontFeaturesRef otherFeatures = TRFontFeaturesCreate(&tabular, 1);
     vector<pair<TRAttribute, TRAttribute>> pairs;
@@ -1600,7 +1600,7 @@ void TypesetterTests::testEqualityOfDefaults() {
     TRTypefaceRef reloaded = createTestTypeface("Roboto-Regular.abc.ttf");
     ReplacementState state;
     TRReplacementRef replacement = createReplacement(&state, false);
-    TROpenTypeFeature smallCaps = { TRTagMake('s', 'm', 'c', 'p'), 1 };
+    TRFontFeature smallCaps = { TRTagMake('s', 'm', 'c', 'p'), 1 };
     TRFontFeaturesRef features = TRFontFeaturesCreate(&smallCaps, 1);
     TRFontFeaturesRef sameFeatures = TRFontFeaturesCreate(&smallCaps, 1);
 
@@ -1787,7 +1787,7 @@ void TypesetterTests::testNullObjectValues() {
     TRTypefaceRef typeface = createTestTypeface("Roboto-Regular.abc.ttf");
     ReplacementState state;
     TRReplacementRef replacement = createReplacement(&state, false);
-    TROpenTypeFeature smallCaps = { TRTagMake('s', 'm', 'c', 'p'), 1 };
+    TRFontFeature smallCaps = { TRTagMake('s', 'm', 'c', 'p'), 1 };
     TRFontFeaturesRef features = TRFontFeaturesCreate(&smallCaps, 1);
 
     TRMutableTypesetterRef text = makeTestText(u"abc", typeface, EmSize);
@@ -1877,7 +1877,7 @@ void TypesetterTests::testRetainCounts() {
     ReplacementState state;
     state.width = 50.0f;
     TRReplacementRef replacement = createReplacement(&state, false);
-    TROpenTypeFeature smallCaps = { TRTagMake('s', 'm', 'c', 'p'), 1 };
+    TRFontFeature smallCaps = { TRTagMake('s', 'm', 'c', 'p'), 1 };
     TRFontFeaturesRef features = TRFontFeaturesCreate(&smallCaps, 1);
 
     TRAttribute defaults[3] = {

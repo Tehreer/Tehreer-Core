@@ -39,7 +39,7 @@ enum {
     TRAttributeObliqueness = 6,               /**< Rightward slant per height; 0 by default. */
     TRAttributeReplacement = 7,               /**< Content that replaces the text of the range. */
     TRAttributeLanguage = 8,                  /**< OpenType language tag of the text; see below. */
-    TRAttributeFontFeatures = 9,              /**< OpenType feature settings; see below. */
+    TRAttributeFontFeatures = 9,              /**< Font feature settings; see below. */
 
     /* Character attributes that the text is painted with */
     TRAttributeForegroundColor = 10,          /**< The color that the text is painted with. */

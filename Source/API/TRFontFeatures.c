@@ -29,7 +29,7 @@ TR_INTERNAL TRBoolean TRFontFeaturesIsEqual(TRFontFeaturesRef first, TRFontFeatu
     if (!isEqual && first->count == second->count) {
         isEqual = (first->count == 0
                    || memcmp(first->items, second->items,
-                             sizeof(TROpenTypeFeature) * first->count) == 0);
+                             sizeof(TRFontFeature) * first->count) == 0);
     }
 
     return isEqual;
@@ -39,16 +39,16 @@ TR_INTERNAL TRBoolean TRFontFeaturesIsEqual(TRFontFeaturesRef first, TRFontFeatu
 #define ITEMS       1
 #define COUNT       2
 
-TRFontFeaturesRef TRFontFeaturesCreate(const TROpenTypeFeature *features, TRUInteger count)
+TRFontFeaturesRef TRFontFeaturesCreate(const TRFontFeature *features, TRUInteger count)
 {
     TRFontFeatures *fontFeatures = NULL;
 
-    if ((features || count == 0) && count <= (TRUInteger)(-1) / sizeof(TROpenTypeFeature)) {
+    if ((features || count == 0) && count <= (TRUInteger)(-1) / sizeof(TRFontFeature)) {
         TRUInteger sizes[COUNT] = { 0 };
         void *pointers[COUNT] = { NULL };
 
         sizes[FEATURES] = sizeof(TRFontFeatures);
-        sizes[ITEMS] = sizeof(TROpenTypeFeature) * count;
+        sizes[ITEMS] = sizeof(TRFontFeature) * count;
 
         fontFeatures = ObjectCreate(sizes, COUNT, pointers, NULL);
 
@@ -57,7 +57,7 @@ TRFontFeaturesRef TRFontFeaturesCreate(const TROpenTypeFeature *features, TRUInt
             fontFeatures->count = count;
 
             if (count > 0) {
-                memcpy(fontFeatures->items, features, sizeof(TROpenTypeFeature) * count);
+                memcpy(fontFeatures->items, features, sizeof(TRFontFeature) * count);
             }
         }
     }
@@ -69,7 +69,7 @@ TRFontFeaturesRef TRFontFeaturesCreate(const TROpenTypeFeature *features, TRUInt
 #undef ITEMS
 #undef COUNT
 
-const TROpenTypeFeature *TRFontFeaturesGetItemsPtr(TRFontFeaturesRef features)
+const TRFontFeature *TRFontFeaturesGetItemsPtr(TRFontFeaturesRef features)
 {
     return features->items;
 }

@@ -39,7 +39,7 @@ void FontFeaturesTests::run() {
 }
 
 void FontFeaturesTests::testCreate() {
-    TROpenTypeFeature settings[] = {
+    TRFontFeature settings[] = {
         { TRTagMake('l', 'i', 'g', 'a'), 0 },
         { TRTagMake('s', 'a', 'l', 't'), 3 },
         { TRTagMake('t', 'n', 'u', 'm'), 1 }
@@ -50,7 +50,7 @@ void FontFeaturesTests::testCreate() {
     assert(TRFontFeaturesGetCount(features) == 3);
 
     /* The settings are copied, in the order that they were given. */
-    const TROpenTypeFeature *items = TRFontFeaturesGetItemsPtr(features);
+    const TRFontFeature *items = TRFontFeaturesGetItemsPtr(features);
     assert(items != settings);
     for (size_t i = 0; i < 3; i++) {
         assert(items[i].tag == settings[i].tag && items[i].value == settings[i].value);
@@ -73,17 +73,17 @@ void FontFeaturesTests::testInvalidCreate() {
     assert(TRFontFeaturesCreate(nullptr, 2) == nullptr);
 
     /* A count whose size in bytes does not fit in the address space cannot be allocated. */
-    TROpenTypeFeature setting = { TRTagMake('l', 'i', 'g', 'a'), 0 };
+    TRFontFeature setting = { TRTagMake('l', 'i', 'g', 'a'), 0 };
     const TRUInteger max = static_cast<TRUInteger>(-1);
     assert(TRFontFeaturesCreate(&setting, max) == nullptr);
-    assert(TRFontFeaturesCreate(&setting, max / sizeof(TROpenTypeFeature) + 1) == nullptr);
+    assert(TRFontFeaturesCreate(&setting, max / sizeof(TRFontFeature) + 1) == nullptr);
 }
 
 void FontFeaturesTests::testEquality() {
-    TROpenTypeFeature first[] = { { TRTagMake('s', 'm', 'c', 'p'), 1 } };
-    TROpenTypeFeature value[] = { { TRTagMake('s', 'm', 'c', 'p'), 2 } };
-    TROpenTypeFeature tag[] = { { TRTagMake('c', '2', 's', 'c'), 1 } };
-    TROpenTypeFeature longer[] = { { TRTagMake('s', 'm', 'c', 'p'), 1 }, { TRTagMake('k', 'e', 'r', 'n'), 0 } };
+    TRFontFeature first[] = { { TRTagMake('s', 'm', 'c', 'p'), 1 } };
+    TRFontFeature value[] = { { TRTagMake('s', 'm', 'c', 'p'), 2 } };
+    TRFontFeature tag[] = { { TRTagMake('c', '2', 's', 'c'), 1 } };
+    TRFontFeature longer[] = { { TRTagMake('s', 'm', 'c', 'p'), 1 }, { TRTagMake('k', 'e', 'r', 'n'), 0 } };
 
     TRFontFeaturesRef a = TRFontFeaturesCreate(first, 1);
     TRFontFeaturesRef b = TRFontFeaturesCreate(first, 1);
@@ -112,7 +112,7 @@ void FontFeaturesTests::testEquality() {
 }
 
 void FontFeaturesTests::testRetainRelease() {
-    TROpenTypeFeature settings[] = { { TRTagMake('k', 'e', 'r', 'n'), 0 } };
+    TRFontFeature settings[] = { { TRTagMake('k', 'e', 'r', 'n'), 0 } };
     TRFontFeaturesRef features = TRFontFeaturesCreate(settings, 1);
 
     assert(TRFontFeaturesRetain(features) == features);

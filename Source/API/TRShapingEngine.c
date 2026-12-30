@@ -267,18 +267,18 @@ void TRShapingEngineSetShapingOrder(TRShapingEngineRef engine, TRShapingOrder sh
     engine->shapingOrder = shapingOrder;
 }
 
-const TROpenTypeFeature *TRShapingEngineGetOpenTypeFeaturesPtr(TRShapingEngineRef engine)
+const TRFontFeature *TRShapingEngineGetFontFeaturesPtr(TRShapingEngineRef engine)
 {
     return engine->features;
 }
 
-TRUInteger TRShapingEngineGetOpenTypeFeatureCount(TRShapingEngineRef engine)
+TRUInteger TRShapingEngineGetFontFeatureCount(TRShapingEngineRef engine)
 {
     return engine->featureCount;
 }
 
-TRBoolean TRShapingEngineSetOpenTypeFeatures(TRShapingEngineRef engine,
-    const TROpenTypeFeature *features, TRUInteger count)
+TRBoolean TRShapingEngineSetFontFeatures(TRShapingEngineRef engine,
+    const TRFontFeature *features, TRUInteger count)
 {
     TRBoolean isSet = TRFalse;
 
@@ -288,13 +288,13 @@ TRBoolean TRShapingEngineSetOpenTypeFeatures(TRShapingEngineRef engine,
         engine->featureCount = 0;
 
         isSet = TRTrue;
-    } else if (count <= (TRUInteger)(-1) / sizeof(TROpenTypeFeature)) {
-        TROpenTypeFeature *copy;
+    } else if (count <= (TRUInteger)(-1) / sizeof(TRFontFeature)) {
+        TRFontFeature *copy;
 
-        copy = AllocatorAllocateBlock(sizeof(TROpenTypeFeature) * count);
+        copy = AllocatorAllocateBlock(sizeof(TRFontFeature) * count);
 
         if (copy) {
-            memcpy(copy, features, sizeof(TROpenTypeFeature) * count);
+            memcpy(copy, features, sizeof(TRFontFeature) * count);
 
             AllocatorDeallocateBlock(engine->features);
             engine->features = copy;

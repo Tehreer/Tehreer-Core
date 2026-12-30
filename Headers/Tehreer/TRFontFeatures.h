@@ -22,17 +22,17 @@
 TR_EXTERN_C_BEGIN
 
 /**
- * An OpenType feature setting, such as `liga` with value 0 to turn ligatures off, or `smcp` with
- * value 1 to turn small capitals on. A value of two or more picks an alternate of the features that
- * have some, such as `salt`.
+ * A font feature setting, such as `liga` with value 0 to turn ligatures off, or `smcp` with value 1
+ * to turn small capitals on. A value of two or more picks an alternate of the features that have
+ * some, such as `salt`.
  */
-typedef struct _TROpenTypeFeature {
-    TRTag tag;              /**< The tag of the feature, e.g. `liga`. */
+typedef struct _TRFontFeature {
+    TRTag tag;              /**< The OpenType tag of the feature, e.g. `liga`. */
     TRUInt32 value;         /**< The setting: 0 turns the feature off, 1 on. */
-} TROpenTypeFeature;
+} TRFontFeature;
 
 /**
- * An immutable set of OpenType feature settings, which is given to the text as an attribute. The
+ * An immutable set of font feature settings, which is given to the text as an attribute. The
  * settings of the features that are not in the set are left to the defaults of the font and of the
  * script, so the set only has to name the ones that change.
  */
@@ -49,8 +49,7 @@ typedef const struct _TRFontFeatures *TRFontFeaturesRef;
  *      A reference to a set of feature settings, or `NULL` if the settings are `NULL` for a count
  *      that is not zero, the size of the settings overflows, or on failure.
  */
-TR_PUBLIC TRFontFeaturesRef TRFontFeaturesCreate(const TROpenTypeFeature *features,
-    TRUInteger count);
+TR_PUBLIC TRFontFeaturesRef TRFontFeaturesCreate(const TRFontFeature *features, TRUInteger count);
 
 /**
  * Returns the settings of the set, in the order that they were given.
@@ -60,7 +59,7 @@ TR_PUBLIC TRFontFeaturesRef TRFontFeaturesCreate(const TROpenTypeFeature *featur
  * @return
  *      The settings of the set, in the order that they were given.
  */
-TR_PUBLIC const TROpenTypeFeature *TRFontFeaturesGetItemsPtr(TRFontFeaturesRef features);
+TR_PUBLIC const TRFontFeature *TRFontFeaturesGetItemsPtr(TRFontFeaturesRef features);
 
 /**
  * Returns the number of settings in the set.

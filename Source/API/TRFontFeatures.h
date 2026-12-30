@@ -25,7 +25,7 @@
 
 typedef struct _TRFontFeatures {
     ObjectBase _base;
-    TROpenTypeFeature *items;
+    TRFontFeature *items;
     TRUInteger count;
 } TRFontFeatures;
 
